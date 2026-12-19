@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>그림 편지 검토</title>
+<style>
+body{margin:5vh auto;width:min(92vw,512px);color:#163e51;background:#fff9eb;font:16px sans-serif}
+canvas{display:block;width:100%;background:white;border:1px solid #c8bdaf}
+nav{display:flex;gap:10px;margin:14px 0}
+button{flex:1;padding:14px 0;border:0;background:#ddd7c9;border-radius:5px;color:inherit;font-weight:bold}
+#approve{background:#156255;color:white}#reject{color:#92311a}button:disabled{opacity:.4}
+</style>
+<h1>그림 편지 검토</h1><p id="status"></p><canvas width="512" height="512"></canvas>
+<nav><button id="reject">반려 · 삭제</button><button id="next">새로고침</button><button id="approve">승인</button></nav>
+<h2>개선·버그 제보</h2><div id="reports"></div>
+<style>#reports p{white-space:pre-wrap;overflow-wrap:anywhere}#reports button{padding:10px}</style>
+<script>
+const token=location.hash.slice(1),ctx=document.querySelector('canvas').getContext('2d')
+if(token)history.replaceState(null,'',location.pathname)
+const label=document.querySelector('#status'),buttons=document.querySelectorAll('button')
+let id=''
+async function review(action,target=id){
+  buttons.forEach(b=>b.disabled=true)
+  try{
+    const r=await fetch('/'+action+'/'+target,{method:'POST',headers:{Authorization:'Bearer '+token}})
+    if(!r.ok)throw Error()
+    const {n,row,reports}=await r.json()
+    const list=document.querySelector('#reports')
+    list.textContent=reports.length?'':'새 제보가 없습니다.'
+    for(const report of reports){
+      const body=document.createElement('p'),done=document.createElement('button')
+      body.textContent=new Date(report.created).toLocaleString('ko-KR')+'\n'+report.message
+      done.textContent='처리 완료 · 삭제'
+      done.onclick=()=>review('done',report.id)
+      list.append(body,done)
+    }
+    ctx.clearRect(0,0,512,512)
+    id=row?.id||''
+    label.textContent=n?'대기 '+n+'장 · '+new Date(row.created).toLocaleString('ko-KR'):'대기 중인 그림이 없습니다.'
+    ctx.lineWidth=7;ctx.lineCap=ctx.lineJoin='round'
+    if(row)for(const [,x,y,...points] of JSON.parse(row.ink)){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.01,y)
+      for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1])
+      ctx.stroke()
+    }
+  }catch{id='';label.textContent='검토 창에 표시된 주소로 다시 접속하세요.'}
+  buttons.forEach(b=>b.disabled=!id&&b.id!=='next')
+}
+buttons.forEach(b=>b.onclick=()=>review(b.id))
+review('next')
+</script></html>

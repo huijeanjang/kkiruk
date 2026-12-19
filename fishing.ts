@@ -1,0 +1,504 @@
+import {innerWidth,innerHeight} from './viewport'
+import {journal as showHistory,remember,known,finds,takeFind} from './travel'
+import * as T from 'three'
+import {box} from './model'
+import {pole,spray} from './fishingFX'
+import {audio} from './sound'
+import {type Entry,draw,pools,specimen,tiers} from './catch'
+
+const V=T.Vector3,clamp=T.MathUtils.clamp
+const ui=(name:string)=>document.getElementById(name)!
+const haul=ui('haul'),journal=ui('journal')
+type State='idle'|'cast'|'wait'|'bite'|'wind'|'show'|'release'|'stolen'
+type RecordRow={count:number,best:number,kept:number}
+let book:Record<string,RecordRow>={}
+try{book=JSON.parse(localStorage.getItem('gull-log')||'{}')||{}}catch{}
+function log(){
+  try{localStorage.setItem('gull-log',JSON.stringify(book))}catch{}
+  const list=ui('entries')
+  list.replaceChildren()
+  let found=0
+  pools.forEach((pool,i)=>pool.forEach(([name])=>{
+    const row=book[name]
+    if(!row)return
+    found++
+    const entry=document.createElement('div'),info=document.createElement('small')
+    entry.textContent=name
+    info.textContent=tiers[i]+' · '+row.count+'회 · 최대 '+row.best+'cm · 보관 '+row.kept
+    entry.append(info)
+    if(row.kept){
+      const inspect=document.createElement('button')
+      inspect.textContent='보기'
+      inspect.dataset.name=name
+      entry.prepend(inspect)
+    }
+    list.append(entry)
+  }))
+  ui('total').textContent=found?'기억에 남은 수확':'첫 수확을 기다리는 중'
+}
+export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:string)=>void,place:(e:Entry)=>false|void,equip:()=>void,prize:(index:number)=>T.Group){
+  log()
+  const rod=new T.Group(),bob=new T.Group(),handle=new T.Group(),catchFish=new T.Group()
+  camera.add(rod)
+  rod.add(handle)
+  scene.add(bob,catchFish)
+  const flex=pole(rod),fx=spray(scene)
+  box(rod,0xdba05e,.055,.26,.055,0,-.41,0)
+  box(rod,0x27394d,.026,.14,.026,0,-.32,0)
+  handle.position.set(-.045,-.19,.069)
+  const spool=new T.Mesh(new T.CylinderGeometry(.084,.084,.059,14),new T.MeshLambertMaterial({color:0xc2d3d6}))
+  spool.rotation.x=Math.PI/2
+  handle.add(spool)
+  box(handle,0x233448,.022,.134,.025,0,.06,.052)
+  box(handle,0xe58e38,.045,.045,.083,0,.122,.089)
+  box(bob,0xff4f28,.14,.27,.14,0,.095,0)
+  box(bob,0xfff8e3,.16,.13,.16,0,-.05,0)
+  const line=new T.Line(new T.BufferGeometry().setFromPoints(Array.from({length:17},()=>new V())),new T.LineBasicMaterial({color:0xf1fcff}))
+  line.frustumCulled=false
+  scene.add(line)
+  const tip=new V(),origin=new V(),hook=new V(),finish=new V(),drop=new V()
+  let state:State='idle',time=0,start=0,next=0,progress=0,spin=0,lastTick=0
+  let viewing=false,lowered=false
+  let landed=draw(),dash=false,jump=false,pirate=false,seen=false,active=false
+  let carrier:T.Group|undefined,percher:T.Group|undefined
+  journal.onclick=()=>{log();showHistory();document.querySelectorAll<HTMLElement>('dialog section').forEach(s=>s.hidden=s.id!=='log');document.querySelector('dialog')!.showModal()}
+  const struggle=1.04
+  let windowTime=1.22,perfect=false,lastSplash=-10,deep=false,stirred=false
+  let backlash=0,tension=0,pullAt=-10
+  const reelOrigin=new V(),right=new V(),haulPoint=new V()
+  function movingSpot(t:number){
+    return spot.set(2.26*Math.sin(t*.63),0,-15.4-2.18*Math.cos(t*.46))
+  }
+  let opened=-1
+  function label(type:string){
+    const verbs:Record<string,string>={present:'풀어 보기',sock:'걸기',chest:'열기',bottle:'편지 꺼내기',shell:'귀에 대기',keys:'연주',duck:'띄우기',crown:'씌우기',portal:'포털 열기',stick:'조종하기',save:'풍경 저장'}
+    ui('use').textContent=verbs[type]??'사용'
+  }
+  function reset(){
+    opened=-1
+    ui('release').hidden=false
+    ui('use').hidden=false
+    contest=0
+    state='idle'
+    viewing=false
+    progress=0
+    ui('keep').hidden=false
+    pirate=false
+    haul.hidden=true
+    catchFish.visible=false
+    if(catchFish.parent!==scene)scene.add(catchFish)
+    catchFish.scale.setScalar(1)
+  }
+  ui('entries').onclick=e=>{
+    const name=(e.target as HTMLElement).dataset.name
+    if(!name||!book[name]?.kept)return
+    if(state!=='idle'){ui('total').textContent='낚시를 마친 뒤 꺼낼 수 있어요';return}
+    const tier=pools.findIndex(pool=>pool.some(row=>row[0]===name))
+    const entry=pools[tier].find(row=>row[0]===name)!
+    landed={entry,tier,length:book[name].best}
+    equip()
+    document.querySelector('dialog')!.close()
+    reset()
+    state='show'
+    start=time
+    viewing=true
+    catchFish.clear()
+    catchFish.add(specimen(entry))
+    ui('keep').hidden=true
+    ui('release').textContent='다시 넣기'
+    label(entry[1])
+    ui('name').textContent=name+' · 보관 '+book[name].kept
+  }
+  let trick=0,early=-10,hooked=false,recorded=false,contest=0
+  const shadow=new T.Group(),predator=new T.Group(),spot=new V()
+  for(const g of [shadow,predator]){
+    const body=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshLambertMaterial({color:0x126683}))
+    body.scale.set(.66,.14,.225)
+    g.add(body)
+    box(g,0x15526b,.29,.065,.35,-.59,0,0).rotation.y=.75
+    scene.add(g)
+  }
+  predator.scale.setScalar(2.3)
+  function cast(x:number,y:number,t:number){
+    if(state==='show'&&['chest','present'].includes(landed.entry[1])&&opened<0){
+      const ray=new T.Raycaster()
+      ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),camera)
+      if(ray.intersectObject(catchFish,true).length)ui('use').click()
+      return
+    }
+    if(state==='bite'){
+      pullAt=t
+      perfect=t-next<.32
+      reelOrigin.copy(hook)
+      reelOrigin.y=.025
+      fx.splash(reelOrigin,perfect?1.25:.85)
+      state='wind'
+      start=t
+      hooked=true
+      audio('reel')
+      return
+    }
+    if(state==='wind'&&contest>t){
+      pullAt=t
+      backlash=.16*(1-(contest-t)/struggle)
+      contest=0
+      audio('reel')
+      return
+    }
+    if(state==='wait'){
+      if(t-early<.16)return
+      if(stirred){
+        fx.splash(origin,.47)
+        audio('water')
+        reset()
+        notify('물고기가 달아났다')
+      }else{
+        early=t
+        stirred=true
+        if(!trick&&next-t>.95)next-=.46
+        fx.splash(origin,.23)
+        audio('water')
+      }
+      return
+    }
+    if(state!=='idle')return
+    state='cast'
+    perfect=stirred=false
+    backlash=0
+    lowered=false
+    start=t
+    early=-10
+    progress=contest=0
+    seen=hooked=recorded=false
+    // Follow the tapped ray, keeping the float beyond the rail's sightline.
+    camera.updateMatrixWorld()
+    const dir=new V(2*x/innerWidth-1,1-2*y/innerHeight,.5).unproject(camera).sub(camera.position).normalize()
+    const depth=dir.y<-.01?clamp(-camera.position.y/dir.y,11.6,23):21
+    origin.copy(camera.position).addScaledVector(dir,depth)
+    origin.y=0
+    origin.z=Math.min(-10.9,origin.z)
+    right.set(1,0,0).applyQuaternion(camera.quaternion)
+    const shoal=origin.distanceTo(movingSpot(t))<2.45
+    deep=shoal&&spot.z< -15.4
+    landed=draw()
+    if(deep&&landed.tier===0){
+      const rare=draw()
+      if(rare.tier>0)landed=rare
+      else{
+        const heavy=pools[0].filter(e=>e[3]>=90)
+        landed.entry=heavy[Math.floor(Math.random()*heavy.length)]
+        landed.length=Math.round(landed.entry[3]*(.73+Math.random()*.27))
+      }
+    }else if(shoal&&landed.tier===0){
+      const entry=pools[0].filter(e=>e[3]<48)
+      landed.entry=entry[Math.floor(Math.random()*entry.length)]
+      landed.length=Math.round(landed.entry[3]*(.48+.52*Math.random()))
+    }
+    const u=Math.random()
+    trick=u<.12?1:u<.21?2:u<.35&&landed.tier===0?3:0
+    next=t+(trick===1||trick===2?4.82:shoal?2.02+Math.random()*.58:2.55+Math.random()*1.48)
+    windowTime=deep?.88:landed.tier>=2?1.46:1.03+.29*Math.random()
+    dash=landed.length>=100&&landed.tier<2
+    jump=landed.tier<2&&Math.random()<.48
+    pirate=(landed.tier===0&&Math.random()<.37)||landed.entry[1]==='puff'
+    catchFish.clear()
+    catchFish.add(specimen(landed.entry))
+    audio('throw')
+  }
+  function credit(){
+    if(recorded)return
+    recorded=true
+    const {entry,length,tier}=landed,name=entry[0]
+    const row=book[name]??={count:0,best:0,kept:0}
+    row.count++
+    row.best=Math.max(length,row.best)
+    log()
+    if(tier<2&&length>known.best){
+      known.best=length
+      remember('내 가장 큰 물고기 · '+name+' '+length+'cm',.32)
+    }else if(tier>=2&&row.count===1)remember(name+'까지 낚았다',.3)
+    label(entry[1])
+    ui('name').textContent=name+' · '+length+'cm'+(row.count===1?'  ✦':'')
+    ui('release').textContent=tier<2?'놓아주기':'치우기'
+  }
+  function land(){
+    state='show'
+    start=time
+    credit()
+    pirate=false
+    audio('eat')
+  }
+  ui('use').onclick=()=>{
+    if(state!=='show')return
+    const [name,type]=landed.entry
+    if(opened>=0)return
+    if(type==='sock'&&place(landed.entry)===false)return
+    if(viewing&&['chest','bottle','sock','present'].includes(type)){
+      if(!book[name]?.kept)return
+      book[name].kept--
+      log()
+    }
+    if(type==='chest'||type==='present'){
+      opened=time
+      const missing=finds.map((_,i)=>i).filter(i=>(type==='present'?i>=11:i<11)&&!known.finds[i])
+      const i=missing.length?missing[Math.floor(Math.random()*missing.length)]:type==='present'?11+Math.floor(Math.random()*3):Math.floor(Math.random()*11)
+      takeFind(i)
+      const loot=prize(i)
+      loot.visible=true
+      loot.name='loot'
+      loot.scale.setScalar(0)
+      catchFish.children[0].add(loot)
+      ui('keep').hidden=ui('use').hidden=true
+      ui('release').textContent='닫기'
+      ui('name').textContent='철컥…'
+      loot.userData.label=finds[i].name
+      audio('reel')
+      return
+    }
+    if(type!=='sock')place(landed.entry)
+    lowered=true
+    reset()
+  }
+  ui('keep').onclick=()=>{
+    if(state!=='show'||viewing||opened>=0)return
+    book[landed.entry[0]].kept++
+    log()
+    reset()
+    notify('낚시 가방에 넣었어요')
+  }
+  ui('release').onclick=()=>{
+    if(state!=='show')return
+    if(opened>=0&&time-opened<.8)return
+    if(opened>=0||viewing||landed.tier>=2){reset();return}
+    state='release'
+    pirate=false
+    start=time
+    drop.copy(catchFish.position)
+    haul.hidden=true
+  }
+  function update(on:boolean,t:number){
+    const dt=clamp(t-time,0,.05)
+    time=t
+    fx.update(dt,on)
+    active=on
+    if(!on)lowered=false
+    rod.visible=on&&!viewing&&!lowered
+    journal.hidden=false
+    if(!on&&state!=='idle')reset()
+    let age=t-start
+    const elapsed=t-next
+    const pending=state==='cast'||state==='wait'
+    const sitting=trick===1&&pending&&age>1.8&&age<3.8
+    const snatch=trick===2&&pending&&age>1.6&&age<4.1
+    const showSpot=on&&state==='idle'&&!lowered
+    movingSpot(t)
+    shadow.visible=on&&(showSpot||state==='wait'||state==='bite')
+    shadow.position.copy(showSpot?spot:origin)
+    shadow.position.y=.012
+    if(!showSpot)shadow.position.addScaledVector(right,Math.max(.06,-elapsed*.85))
+    shadow.scale.setScalar(showSpot?(spot.z< -15.4?1.74:.88):clamp(landed.length/52,.58,1.5))
+    shadow.rotation.y=showSpot?.48*Math.sin(t*.72):.16
+    if(showSpot&&t-lastSplash>1.72){fx.splash(spot,.29);lastSplash=t}
+    shadow.scale.y=.09
+    predator.visible=on&&trick===3&&state==='wind'
+    if(predator.visible){
+      predator.position.copy(origin).lerp(finish,progress*.72)
+      predator.position.y=.09+Math.sin(progress*Math.PI)*.49
+      predator.position.x-=2.6-progress*3
+    }
+    if(state==='cast'&&age>.99){state='wait';audio('water');fx.splash(origin,.67)}
+    if(state==='wait'&&t>=next){
+      state='bite'
+      fx.splash(origin,1.18)
+      lastSplash=t
+      audio('strike')
+      if(pirate)audio('call')
+    }
+    if(state==='bite'&&t-lastSplash>.29){fx.splash(origin,.49);lastSplash=t}
+    if(state==='bite'&&elapsed>windowTime){
+      fx.splash(origin,.74)
+      if(pirate){
+        credit()
+        steal()
+        age=0
+      }else{reset();notify('입질이 끊겼다')}
+    }
+    if(state==='wind'){
+      if(dash&&progress>.45&&contest===0&&!seen){
+        seen=true
+        contest=t+struggle
+        fx.splash(hook,1.23)
+        audio('strike')
+      }
+      if(contest&&t>=contest){
+        contest=0
+        state='release'
+        drop.copy(catchFish.position)
+        start=t
+        age=0
+        progress=0
+        notify('줄이 풀렸다…')
+      }else if(!contest)progress=Math.min(1,progress+dt*(perfect?1.1:.88))
+      if(contest&&t-lastSplash>.26){fx.splash(hook,.6);lastSplash=t}
+      spin+=dt*(contest?-12:16)
+      if(t-lastTick>.13){audio('reel');lastTick=t}
+      if(progress>=1){land();age=0}
+    }
+    if(state==='idle'){seen=false;trick=0}
+    const reeling=state==='wind',ready=state==='bite'
+    const swing=state==='cast'?Math.sin(Math.PI*clamp(age/.61,0,1))**2:0
+    const fight=contest>t
+    tension=T.MathUtils.damp(tension,ready||fight?1:0,24,dt)
+    const tremor=tension*(Math.sin(t*32)*.069+Math.sin(t*17)*.035)
+    const pull=reeling?Math.sin(Math.PI*clamp((t-pullAt)/.46,0,1))**2:0
+    const load=T.MathUtils.lerp(reeling?.52*(1-progress):.08,1.08+.24*Math.sin(t*20),tension)
+    const lift=reeling?progress:state==='show'?1:0
+    const nibble=state==='wait'?Math.max(0,1-Math.abs(elapsed+.47)*6):0
+    rod.rotation.set(-.83+.83*swing-.28*tension+tremor+.26*lift+.48*pull-.06*nibble,
+      .12,.26-.68*swing-.46*lift+.018*Math.sin(t*2)+tremor)
+    const grip=new V(0,-.41,0).applyQuaternion(rod.quaternion)
+    rod.position.set(Math.min(.49,.47*camera.aspect),-.46+.115*pull+.09*swing,-.84+.06*pull).sub(grip)
+    tip.copy(flex(load,-tremor*3,scene.userData.darkness??0))
+    handle.rotation.z=-spin
+    handle.scale.setScalar(.68)
+    haul.hidden=state!=='show'
+    line.visible=opened<0&&!viewing&&state!=='idle'&&state!=='release'&&state!=='stolen'
+    bob.visible=line.visible&&state!=='show'
+    catchFish.visible=state==='show'||state==='release'||state==='stolen'
+    if(state==='idle')return
+    finish.set(0,.395,-2.28).applyMatrix4(camera.matrixWorld)
+    hook.copy(origin)
+    hook.y=.115+.057*Math.sin(t*4)
+    if(state==='cast'){
+      const q=clamp((age-.32)/.67,0,1)
+      hook.copy(tip).lerp(origin,q)
+      hook.y+=Math.sin(Math.PI*q)*2.5
+    }else if(ready){
+      hook.y=-.35+.04*Math.sin(t*15)
+      hook.addScaledVector(right,.57*Math.sin(elapsed*5.4))
+    }
+    else if(state==='wait'){
+      const nibble=Math.max(0,1-Math.abs(elapsed+1.25)*5)+Math.max(0,1-Math.abs(elapsed+.47)*6)
+      hook.y-=.142*nibble
+      hook.y+=.51*Math.sin(Math.PI*clamp((t-early)*3,0,1))
+      if(sitting){hook.y=-.085;remember('찌 위에 갈매기가 앉았다',.15)}
+      if(snatch){
+        hook.x+=1.7*Math.sin(age*3)
+        hook.y+=1.48*Math.sin(Math.PI*(age-1.6)/2.5)
+        if(age>2.18)remember('갈매기가 찌까지 물고 갔다')
+      }
+    }
+    else if(reeling){
+      if(fight)backlash=.16*(1-(contest-t)/struggle)
+      else backlash*=Math.exp(-dt*7)
+      const travel=clamp(progress-backlash,0,1)
+      const q=T.MathUtils.smoothstep(travel,0,1)
+      haulPoint.copy(finish)
+      haulPoint.y=.24
+      hook.copy(reelOrigin).lerp(haulPoint,q)
+      hook.addScaledVector(right,Math.sin(Math.PI*travel)*Math.sin(8*age)*(fight?1.32:.54))
+      const breach=jump?Math.sin(Math.PI*clamp((travel-.11)/.35,0,1)):0
+      const rising=T.MathUtils.smoothstep(travel,.48,1)
+      hook.y+=breach*1.12+(finish.y-.24)*rising+.52*Math.sin(Math.PI*rising)
+      if(!fight&&travel<.63&&t-lastSplash>.19){fx.splash(hook,.62);lastSplash=t}
+      catchFish.visible=fight||progress>.42||breach>.1
+      catchFish.position.copy(hook)
+      catchFish.position.y-=.38
+      catchFish.rotation.set(0,camera.rotation.y,Math.sin(t*15)*.46+.68*(1-rising))
+      catchFish.scale.setScalar(.82+.14*rising)
+    }else if(state==='show'){
+      hook.copy(finish)
+      catchFish.position.copy(hook)
+      catchFish.position.y-=.4
+      const type=landed.entry[1]
+      const twist=viewing?(t-start)*.82:.24*Math.sin(t*2)
+      const flop=landed.tier<2?.15*Math.sin(t*6):.045*Math.sin(t*2)
+      catchFish.rotation.set(0,camera.rotation.y+twist,flop+(type==='sun'?Math.sin(age*1.8)*1.1:0))
+      const model=catchFish.children[0]
+      if(type==='chest'||type==='present'){
+        catchFish.rotation.set(.24,camera.rotation.y+.16*Math.sin(t*1.8),0,'YXZ')
+        if(opened>=0){
+          const u=t-opened,loot=model.getObjectByName('loot')!
+          model.getObjectByName('lid')!.rotation.x=-1.98*T.MathUtils.smoothstep(u,.08,.67)
+          const q=T.MathUtils.smoothstep(u,.42,1.06)
+          loot.scale.setScalar(q*1.42)
+          loot.position.set(0,.07+q*(.59+.035*Math.sin(t*4)),.05)
+          loot.rotation.y=.44*Math.sin(t*2)
+          if(q>.5&&!loot.userData.revealed){
+            loot.userData.revealed=true
+            ui('name').textContent=loot.userData.label+' · 소품함에 보관'
+            journal.classList.add('fresh')
+            remember((type==='present'?'크리스마스 선물 · ':'보물상자에서 나온 ')+loot.userData.label)
+            audio('treasure')
+          }
+        }
+      }
+      if(type==='puff')model.scale.setScalar(1+.31*Math.max(0,Math.sin(t*3)))
+      if(['jelly','squid','octo'].includes(type))for(let n=1;n<=7;n++)model.children[n].rotation.z=(n-4)*.09+.18*Math.sin(6*t+n)
+      if(type==='portal')model.rotation.z=t*2
+      const scale=Math.min(1,camera.aspect*1.88)
+      catchFish.scale.setScalar(scale)
+      if(type==='octo'&&!viewing&&age<1.9){
+        catchFish.position.lerp(tip,.64*Math.sin(Math.PI*age/1.9))
+        catchFish.rotation.z+=.48
+      }
+    }else if(state==='release'){
+      const q=Math.min(1,age/.85)
+      catchFish.position.copy(drop).lerp(origin,q)
+      catchFish.position.y+=Math.sin(Math.PI*q)*1.4
+      catchFish.rotation.z=q*4
+      if(q>=1){fx.splash(origin,.91);audio('water');reset()}
+    }else if(state==='stolen'){
+      catchFish.rotation.set(0,0,Math.sin(t*8)*.29)
+      if(landed.entry[1]==='puff'){
+        catchFish.scale.setScalar(.48+Math.min(.51,age*.42))
+        if(age>1.6){
+          scene.attach(catchFish)
+          drop.copy(catchFish.position)
+          state='release'
+          start=time
+          remember('복어가 부풀자 화들짝!')
+        }
+      }else if(age>2.9)reset()
+    }
+    bob.position.copy(hook)
+    if(snatch&&percher)hook.copy(percher.localToWorld(bob.position.set(0,-.115,.54)))
+    const attr=line.geometry.attributes.position
+    for(let i=0;i<=16;i++){
+      const q=i/16
+      attr.setXYZ(i,tip.x+(hook.x-tip.x)*q,tip.y+(hook.y-tip.y)*q-Math.sin(Math.PI*q)*(ready||fight?.002:reeling?.024:.12),tip.z+(hook.z-tip.z)*q)
+    }
+    attr.needsUpdate=true
+  }
+  function steal(){
+    if(!carrier)return
+    state='stolen'
+    start=time
+    carrier.add(catchFish)
+    catchFish.position.set(0,-.18,.56)
+    catchFish.scale.setScalar(.48)
+    known.fishLost++
+    remember(known.fishLost+'번째로 물고기를 뺏겼다',.52)
+    audio('call')
+  }
+  const target=new V()
+  function actors(i:number,head:T.Group){
+    if(i===1)carrier=head
+    if(i===4)percher=head
+    if(!active)return null
+    const age=time-start,elapsed=time-next
+    if(i===1&&state==='stolen')return target.set(-1.35,1.1,-7).applyMatrix4(camera.matrixWorld)
+    if(i===1&&pirate&&!hooked&&(state==='wait'||state==='bite')&&elapsed>-.92){
+      if(elapsed<.36)return target.copy(origin).add(new V(-1.6,2.35,0))
+      return target.copy(origin).add(new V(0,.3,-.32))
+    }
+    if(i===4&&state==='stolen'&&age<2.8)return target.set(.48,1.25,-8.4).applyMatrix4(camera.matrixWorld)
+    if(i===4&&state==='wait'&&age<(trick===1?3.8:4.1)&&(trick===1||trick===2)){
+      return target.copy(origin).add(new V(trick===2?Math.sin(age*3)*1.7:0,trick===1?.43:1.8,0))
+    }
+    if(i===4&&state==='idle'&&!lowered)return target.copy(spot).add(new V(-.56,1.15,.2))
+    if(i===4&&state==='show'&&landed.tier>=2&&!viewing&&age<2)return target.set(-9,6,-18)
+    return null
+  }
+  return {cast,update,actors,perched:()=>state==='wait'&&trick===1&&time-start>1.8&&time-start<3.8,gear:[rod,line,bob],get fighting(){return contest>time},get active(){return active},inspect:()=>state}
+}
