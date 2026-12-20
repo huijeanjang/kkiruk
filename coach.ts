@@ -3,7 +3,8 @@
 // A target is a page element, a screen area (for things drawn in 3D), or a list lit as one frame.
 type Target=Element|DOMRect|null|undefined
 type Group=Target|Target[]
-export type Step={title:string,text:string,target?:()=>Group|Group[],icon?:string}
+// top: keep the card at the top of the screen.
+export type Step={title:string,text:string,target?:()=>Group|Group[],icon?:string,top?:boolean}
 // Screen areas of 3D things, registered by the game.
 export const areas:Record<string,()=>DOMRect|null>={}
 
@@ -69,7 +70,7 @@ function place(){
   rings.replaceChildren()
   const shown=targets.map(area).filter((r):r is DOMRect=>!!r)
   for(const r of shown){frame(holes,r,7);frame(rings,r,7)}
-  card.style.top=spot(shown,card.offsetHeight)+'px'
+  card.style.top=(steps[at]?.top?24:spot(shown,card.offsetHeight))+'px'
 }
 // Where the card covers the lit areas least: the lowest free gap that fits it, else the
 // spot with the least overlap. Lit areas get the ring and a little air around them.

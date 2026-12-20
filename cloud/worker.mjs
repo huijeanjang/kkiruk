@@ -45,7 +45,8 @@ export default {
     const now=Date.now()
     await ensure(env.DB)
     await env.DB.batch([
-      env.DB.prepare('DELETE FROM sessions WHERE created<?').bind(now-180*day),
+      // By day, which is indexed: a filter on created would read the whole table every hour.
+      env.DB.prepare('DELETE FROM sessions WHERE day<?').bind(korea(now-180*day).date),
       env.DB.prepare('DELETE FROM letters WHERE created<?').bind(now-7*day),
       env.DB.prepare('DELETE FROM feedback WHERE created<?').bind(now-30*day)
     ])

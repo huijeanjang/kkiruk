@@ -119,10 +119,11 @@ send.onclick=async()=>{
   send.disabled=message.disabled=true
   try{
     const response=await fetch('/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'feedback',text}),signal:AbortSignal.timeout(8000)})
-    if(!response.ok){info.textContent=response.status===429?'1분 후 다시 시도해 주세요.':'전송하지 못했습니다.';return}
+    // Only our own limit answers in JSON; anything else means the service is down for now.
+    if(!response.ok){info.textContent=response.status===429&&response.headers.get('content-type')?.includes('json')?'1분 후 다시 시도해 주세요.':'지금은 보낼 수 없어요 · 잠시 후 다시 시도해 주세요.';return}
     if(!(await response.json()).online)throw Error()
     info.textContent='제보를 보냈습니다.'
     message.value=''
-  }catch{info.textContent='전송 실패 · 연결을 확인해 주세요.'}
+  }catch{info.textContent='지금은 보낼 수 없어요 · 잠시 후 다시 시도해 주세요.'}
   finally{send.disabled=message.disabled=false}
 }

@@ -27,7 +27,8 @@ penStamp.fillStyle='#fff';penStamp.fillRect(16,34,41,8);penStamp.fillRect(59,16,
 el('paper').style.setProperty('--stamp','url('+stamp.toDataURL()+')')
 const key='gull-draft'
 let pointCount=0
-let strokes:number[][]=[],incoming:number[][]=[],letter='',online=false
+// down: the game is online but the server did not answer, so letters wait on this device.
+let strokes:number[][]=[],incoming:number[][]=[],letter='',online=false,down=false
 let drawing=false,pen=-1,busy=false,discovered=false
 let fly:(drawing:HTMLCanvasElement)=>void=()=>{}
 try{
@@ -88,7 +89,9 @@ function action(label:string,fn:()=>void,primary=false){
 }
 async function request(data:object){
   const r=await fetch('/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(7000)})
-  if(r.status===429)throw Error('잠시 후 다시 보내세요. 1분에 한 장만 보낼 수 있어요.')
+  // Only our own limit answers in JSON; Cloudflare's own errors (an exhausted daily quota,
+  // an outage) come back as HTML and mean the service is down for now.
+  if(r.status===429&&r.headers.get('content-type')?.includes('json'))throw Error('잠시 후 다시 보내세요. 1분에 한 장만 보낼 수 있어요.')
   if(!r.ok)throw Error()
   const response=await r.json()
   if(!response.online)throw Error()
@@ -98,7 +101,7 @@ function compose(){
   drawing=true
   paper.hidden=false
   paint(strokes)
-  note.textContent=online?'이 편지는 어딘가에 사는 누군가에게 전해집니다.':'오프라인 · 이 기기에만 저장됩니다.'
+  note.textContent=online?'이 편지는 어딘가에 사는 누군가에게 전해집니다.':down?'지금은 편지를 주고받을 수 없어요 · 그림은 이 기기에 저장돼요.':'오프라인 · 이 기기에만 저장됩니다.'
   actions.replaceChildren()
   action('한 획 취소',()=>{strokes.pop();paint(strokes);save()})
   action('새 종이',()=>{strokes=[];paint(strokes);save()})
@@ -116,7 +119,7 @@ function compose(){
       if(festive())ctx.drawImage(stamp,420,10,82,82)
       strokes=[];save();dialog.close();fly(paper)
       remember('그림 편지 · 검토 대기')
-    }catch(e){note.textContent=e instanceof Error&&e.message.startsWith('잠시')?e.message:'전송 실패 · 그림은 남아 있어요.'}
+    }catch(e){note.textContent=e instanceof Error&&e.message.startsWith('잠시')?e.message:'지금은 편지를 보낼 수 없어요 · 그림은 남아 있으니 나중에 다시 보내 주세요.'}
     finally{busy=false}
   },true)
 }
@@ -155,10 +158,11 @@ export async function openPost(arrival:boolean,send:(drawing:HTMLCanvasElement)=
     try{
       const r=await request({action:'receive'})
       online=true
+      down=false
       letter=r.id||''
       incoming=r.ink||[]
       if(r.ink)stat('letter_got')
-    }catch{online=false}
+    }catch{online=false;down=true}
     finally{busy=false;discovered=true}
   }
   envelope()
