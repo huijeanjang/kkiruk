@@ -6,44 +6,104 @@ body{margin:5vh auto;width:min(92vw,512px);color:#163e51;background:#fff9eb;font
 canvas{display:block;width:100%;background:white;border:1px solid #c8bdaf}
 nav{display:flex;gap:10px;margin:14px 0}
 button{flex:1;padding:14px 0;border:0;background:#ddd7c9;border-radius:5px;color:inherit;font-weight:bold}
-#approve{background:#156255;color:white}#reject{color:#92311a}button:disabled{opacity:.4}
+#approve{background:#156255;color:white}#reject,#remove{color:#92311a}button:disabled{opacity:.4}
+#album{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#album button{padding:0;background:none;border-radius:4px;overflow:hidden}
+#album button:hover canvas,#album button:focus-visible canvas{border-color:#156255}
+#album small{display:block;padding:3px 0 0;font-weight:normal;color:#5d7380;font-size:12px}
+#albumNote{color:#5d7380}
+dialog{width:min(92vw,512px);border:0;border-radius:8px;background:#fff9eb;color:inherit;padding:16px}
+dialog::backdrop{background:#07151d99}
+dialog p{margin:0 0 10px}
 </style>
-<h1>그림 편지 검토</h1><p id="status"></p><canvas width="512" height="512"></canvas>
+<h1>그림 편지 검토</h1><p id="status"></p><canvas id="pending" width="512" height="512"></canvas>
 <nav><button id="reject">반려 · 삭제</button><button id="next">새로고침</button><button id="approve">승인</button></nav>
+<h2>승인된 그림 앨범</h2><p id="albumNote"></p><div id="album"></div>
+<dialog id="viewer">
+  <p id="detail"></p><canvas width="512" height="512"></canvas>
+  <nav><button id="remove">삭제</button><button id="unapprove">승인 취소</button><button id="close">닫기</button></nav>
+</dialog>
 <h2>개선·버그 제보</h2><div id="reports"></div>
 <style>#reports p{white-space:pre-wrap;overflow-wrap:anywhere}#reports button{padding:10px}</style>
 <script>
-const token=location.hash.slice(1),ctx=document.querySelector('canvas').getContext('2d')
+const token=location.hash.slice(1),ctx=document.querySelector('#pending').getContext('2d')
 if(token)history.replaceState(null,'',location.pathname)
-const label=document.querySelector('#status'),buttons=document.querySelectorAll('button')
+const label=document.querySelector('#status'),buttons=document.querySelectorAll('body > nav button')
+const viewer=document.querySelector('#viewer'),big=viewer.querySelector('canvas').getContext('2d')
+const album=document.querySelector('#album'),albumNote=document.querySelector('#albumNote')
+const when=t=>new Date(t).toLocaleString('ko-KR')
 let id=''
+async function call(action,target=''){
+  const r=await fetch('/'+action+(target?'/'+target:''),{method:'POST',headers:{Authorization:'Bearer '+token}})
+  if(!r.ok)throw Error()
+  return r.json()
+}
+function draw(pen,ink,size){
+  pen.setTransform(size/512,0,0,size/512,0,0)
+  pen.clearRect(0,0,512,512)
+  pen.lineWidth=7;pen.lineCap=pen.lineJoin='round'
+  for(const [,x,y,...points] of ink){
+    pen.beginPath();pen.moveTo(x,y);pen.lineTo(x+.01,y)
+    for(let i=0;i<points.length;i+=2)pen.lineTo(points[i],points[i+1])
+    pen.stroke()
+  }
+}
 async function review(action,target=id){
   buttons.forEach(b=>b.disabled=true)
   try{
-    const r=await fetch('/'+action+'/'+target,{method:'POST',headers:{Authorization:'Bearer '+token}})
-    if(!r.ok)throw Error()
-    const {n,row,reports}=await r.json()
+    const {n,row,reports}=await call(action,target)
     const list=document.querySelector('#reports')
     list.textContent=reports.length?'':'새 제보가 없습니다.'
     for(const report of reports){
       const body=document.createElement('p'),done=document.createElement('button')
-      body.textContent=new Date(report.created).toLocaleString('ko-KR')+'\n'+report.message
+      body.textContent=when(report.created)+'\n'+report.message
       done.textContent='처리 완료 · 삭제'
       done.onclick=()=>review('done',report.id)
       list.append(body,done)
     }
-    ctx.clearRect(0,0,512,512)
     id=row?.id||''
-    label.textContent=n?'대기 '+n+'장 · '+new Date(row.created).toLocaleString('ko-KR'):'대기 중인 그림이 없습니다.'
-    ctx.lineWidth=7;ctx.lineCap=ctx.lineJoin='round'
-    if(row)for(const [,x,y,...points] of JSON.parse(row.ink)){
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.01,y)
-      for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1])
-      ctx.stroke()
-    }
+    label.textContent=n?'대기 '+n+'장 · '+when(row.created):'대기 중인 그림이 없습니다.'
+    draw(ctx,row?JSON.parse(row.ink):[],512)
+    if(action==='approve')showAlbum('album')
   }catch{id='';label.textContent='검토 창에 표시된 주소로 다시 접속하세요.'}
   buttons.forEach(b=>b.disabled=!id&&b.id!=='next')
 }
+async function showAlbum(action,target){
+  try{
+    const {letters}=await call(action,target)
+    album.replaceChildren()
+    albumNote.textContent=letters.length?'최근 7일 동안 승인된 그림 '+letters.length+'장 · 눌러서 크게 보기':'승인된 그림이 없습니다.'
+    for(const letter of letters){
+      const ink=JSON.parse(letter.ink)
+      const card=document.createElement('button'),thumb=document.createElement('canvas'),info=document.createElement('small')
+      thumb.width=thumb.height=170
+      draw(thumb.getContext('2d'),ink,170)
+      info.textContent=new Date(letter.created).toLocaleDateString('ko-KR',{month:'short',day:'numeric'})+' · 받은 사람 '+letter.readers
+      card.append(thumb,info)
+      card.title=when(letter.created)
+      card.onclick=()=>inspect(letter,ink)
+      album.append(card)
+    }
+  }catch{albumNote.textContent='앨범을 불러오지 못했습니다.'}
+}
+function inspect(letter,ink){
+  viewer.querySelector('#detail').textContent='승인된 그림 · '+when(letter.created)+' · 받은 사람 '+letter.readers+'명'
+  draw(big,ink,512)
+  const act=async(action,question)=>{
+    if(!confirm(question))return
+    viewer.querySelectorAll('button').forEach(b=>b.disabled=true)
+    await showAlbum(action,letter.id)
+    viewer.querySelectorAll('button').forEach(b=>b.disabled=false)
+    viewer.close()
+    if(action==='unapprove')review('next')
+  }
+  viewer.querySelector('#remove').onclick=()=>act('remove','이 그림을 삭제할까요? 아직 받지 않은 사람에게는 더 이상 배달되지 않고, 되돌릴 수 없습니다.')
+  viewer.querySelector('#unapprove').onclick=()=>act('unapprove','승인을 취소하고 검토 대기로 되돌릴까요?')
+  viewer.querySelector('#close').onclick=()=>viewer.close()
+  viewer.showModal()
+}
+viewer.onclick=e=>{if(e.target===viewer)viewer.close()}
 buttons.forEach(b=>b.onclick=()=>review(b.id))
 review('next')
+showAlbum('album')
 </script></html>

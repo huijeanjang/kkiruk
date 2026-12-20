@@ -97,6 +97,13 @@ if(process.argv.includes('--review')){
     if(action==='approve'&&id)db.prepare('UPDATE letters SET approved=1 WHERE id=? AND created>?').run(id,limit)
     if(action==='reject'&&id)db.prepare('DELETE FROM letters WHERE id=? AND approved=0').run(id)
     if(action==='done'&&id)db.prepare('DELETE FROM feedback WHERE id=?').run(id)
+    if(action==='remove'||action==='unapprove'||action==='album'){
+      if(action==='remove'&&id)db.prepare('DELETE FROM letters WHERE id=? AND approved=1').run(id)
+      if(action==='unapprove'&&id)db.prepare('UPDATE letters SET approved=0 WHERE id=? AND approved=1').run(id)
+      const letters=db.prepare('SELECT id,created,ink,(SELECT count(*) FROM seen WHERE seen.id=letters.id) readers FROM letters WHERE approved=1 AND created>? ORDER BY created DESC LIMIT 120').all(limit)
+      res.writeHead(200,{'Content-Type':'application/json'})
+      return res.end(JSON.stringify({letters}))
+    }
     const reports=db.prepare('SELECT id,created,message FROM feedback ORDER BY created LIMIT 30').all()
     const row=db.prepare('SELECT id,created,ink FROM letters WHERE approved=0 AND created>? ORDER BY created LIMIT 1').get(limit)
     const {n}=db.prepare('SELECT count(*) n FROM letters WHERE approved=0 AND created>?').get(limit)

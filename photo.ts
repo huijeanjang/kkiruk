@@ -114,7 +114,7 @@ export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Perspecti
       const states=gear.map(g=>g.visible)
       if(!view.hidden)gear.forEach(g=>g.visible=false)
       renderer.render(scene,camera)
-      autoPhoto(renderer.domElement)
+      autoPhoto(renderer.domElement,renderer.getContext().isContextLost())
       if(!view.hidden)gear.forEach((g,i)=>g.visible=states[i])
     }
   }

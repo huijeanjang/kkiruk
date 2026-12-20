@@ -194,7 +194,7 @@ export function encounters(scene:T.Scene){
       if(!logged&&u>(type==='air'&&index===1?.55:.475)){
         logged=true
         const names={boat:['여객선','돛단배','컨테이너선','어선','오리배','해적선'],air:['여객기','UFO','열기구','유성우','현수막 비행기','철새들'],sea:['돌고래 가족','고래','수평선의 문어','잠수함','상어','오리 가족']}
-        remember('오늘 마주친 '+names[type][index])
+        remember('오늘 마주친 '+names[type][index],.1,'routine')
       }
       if(type==='boat'){
         g.position.set(sign*v*54,.05*Math.sin(3*t),-32-index*1.9)
@@ -301,7 +301,7 @@ export function encounters(scene:T.Scene){
       streak.position.set(-13*side,altitude,-47)
       point.material.opacity=trail.material.uniforms.fade.value=0
       due=t+48+Math.random()*54
-      remember('밤바다 위 별똥별',.83)
+      remember('밤바다 위 별똥별',.83,'rare')
       return true
     }
     if(!active&&reserved)return false

@@ -22,6 +22,13 @@ export default {
       if(op==='approve'&&id)await db.prepare('UPDATE letters SET approved=1 WHERE id=? AND created>?').bind(id,limit).run()
       if(op==='reject'&&id)await db.prepare('DELETE FROM letters WHERE id=? AND approved=0').bind(id).run()
       if(op==='done'&&id)await db.prepare('DELETE FROM feedback WHERE id=?').bind(id).run()
+      if(op==='remove'||op==='unapprove'||op==='album'){
+        // Album of approved letters: delete one, or send it back to the review queue.
+        if(op==='remove'&&id)await db.prepare('DELETE FROM letters WHERE id=? AND approved=1').bind(id).run()
+        if(op==='unapprove'&&id)await db.prepare('UPDATE letters SET approved=0 WHERE id=? AND approved=1').bind(id).run()
+        const {results}=await db.prepare('SELECT id,created,ink,(SELECT count(*) FROM seen WHERE seen.id=letters.id) readers FROM letters WHERE approved=1 AND created>? ORDER BY created DESC LIMIT 120').bind(limit).all()
+        return json({letters:results})
+      }
       const results=await db.batch([
         db.prepare('SELECT count(*) n FROM letters WHERE approved=0 AND created>?').bind(limit),
         db.prepare('SELECT id,created,ink FROM letters WHERE approved=0 AND created>? ORDER BY created LIMIT 1').bind(limit),

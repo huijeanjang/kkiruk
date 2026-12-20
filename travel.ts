@@ -1,4 +1,4 @@
-type Moment={title:string,at:number,src:string}
+type Moment={title:string,at:number,src:string,tier?:'rare'|'normal'|'routine'}
 const key='kkikkiruk-travel-1'
 const today=new Date()
 export const day=Math.floor(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())/86400000)
@@ -19,9 +19,11 @@ export const finds=[
   {name:'줄무늬 목도리',color:0x289876}
 ]
 const gems=[{name:"달빛 진주",color:0xffe3a1},{name:"산호 진주",color:0xff8473},{name:"파도 진주",color:0x6adeff}]
-const data={sorted:Array<number>(finds.length).fill(0),finds:Array<number>(finds.length).fill(0),pearls:[0,0,0],visits:0,fed:Array<number>(36).fill(0),favorites:Array<number>(36).fill(-1),friend:-1,history:[] as Moment[],thefts:0,fishLost:0,last:'',best:0,crown:-1}
+const data={sorted:Array<number>(finds.length).fill(0),finds:Array<number>(finds.length).fill(0),pearls:[0,0,0],visits:0,fed:Array<number>(36).fill(0),favorites:Array<number>(36).fill(-1),friend:-1,history:[] as Moment[],thefts:0,fishLost:0,last:'',best:0,crown:-1,seen:{} as Record<string,number>,lastPhoto:0}
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
 data.finds=finds.map((_,i)=>data.finds[i]||0)
+// Forget repeat-guards older than two days so the map stays small.
+for(const tag in data.seen)if(Date.now()-data.seen[tag]>172800000)delete data.seen[tag]
 function save(){
   try{localStorage.setItem(key,JSON.stringify(data))}catch{
     document.getElementById('storage')!.hidden=false
@@ -39,29 +41,83 @@ export const visits=data.visits
 export const known=data
 const names=['소금','파도','두리','끼룩','통통','첨벙','조개','선장','홍시','모래','민트','구름']
 export const nickname=(i:number)=>names[i%names.length]+(i>=12?['',' 주니어',' 꼬마'][Math.floor(i/12)]:'')
+// Travel log tiers:
+//  rare    – special scenes (aurora, sleigh, gifts, records, the buoy shot the player asks for).
+//            Always photographed, never evicted while anything less precious is in the log.
+//  normal  – ordinary stories. Once per 10 minutes per key; text only during the photo cooldown.
+//  routine – ambient things that happen all the time (peeks, passing boats, waking a neighbour).
+//            Once per local day per key, and skipped entirely during the photo cooldown.
+export type Tier='rare'|'normal'|'routine'
+const rank={routine:0,normal:1,rare:2}
+const photoCooldown=180000
+const normalRepeat=600000
+const historyLimit=16
+const localDay=(t:number)=>new Date(t).toDateString()
 let pending:Moment|undefined
 let due=0
-export function remember(title:string,delay=.1){
+export function remember(title:string,delay=.1,tier:Tier='normal',tag=title){
   const now=Date.now()
   if(data.history.some(x=>x.title===title&&now-x.at<45000))return
-  const event={title,at:now,src:''}
+  const last=data.seen[tag]
+  if(last!==undefined){
+    if(tier==='routine'&&localDay(last)===localDay(now))return
+    if(tier==='normal'&&now-last<normalRepeat)return
+  }
+  const cooling=now-data.lastPhoto<photoCooldown
+  if(tier==='routine'&&cooling)return
+  if(tier!=='rare')data.seen[tag]=now
+  const event:Moment={title,at:now,src:'',tier}
   data.history.unshift(event)
-  data.history.length=Math.min(data.history.length,16)
-  if(!pending||delay<.6){
-    pending=event
-    due=performance.now()+delay*1000
+  while(data.history.length>historyLimit){
+    // Evict the oldest entry of the least precious tier present.
+    let victim=data.history.length-1
+    for(let i=data.history.length-1;i>=0;i--){
+      if(rank[data.history[i].tier||'normal']<rank[data.history[victim].tier||'normal'])victim=i
+    }
+    const [gone]=data.history.splice(victim,1)
+    if(gone===pending)pending=undefined
+  }
+  const wantsPhoto=tier==='rare'||!cooling
+  if(wantsPhoto&&data.history.includes(event)){
+    const held=pending?rank[pending.tier||'normal']:-1
+    if(rank[tier]>held||(rank[tier]===held&&delay<.6)){
+      pending=event
+      due=performance.now()+delay*1000
+      retries=0
+    }
   }
   save()
 }
-export function autoPhoto(canvas:HTMLCanvasElement){
-  if(!pending||performance.now()<due)return
+// The scene always has a sky colour (navy even at night), so a frame that reads back as
+// pure black means the WebGL drawing buffer was empty when copied (buffer already swapped,
+// context lost, page backgrounded). Such a frame must never be stored.
+function blank(ctx:CanvasRenderingContext2D,width:number,height:number){
+  if(!width||!height)return true
+  const d=ctx.getImageData(0,0,width,height).data
+  const step=4*Math.max(1,Math.floor(d.length/4/2048))
+  for(let i=0;i<d.length;i+=step)if(d[i+3]>8&&d[i]+d[i+1]+d[i+2]>24)return false
+  return true
+}
+let retries=0
+export function autoPhoto(canvas:HTMLCanvasElement,lost=false){
+  if(!pending||performance.now()<due||document.hidden||lost)return
   const shot=document.createElement('canvas')
   const scale=Math.min(1,720/Math.max(canvas.width,canvas.height))
-  shot.width=canvas.width*scale
-  shot.height=canvas.height*scale
-  shot.getContext('2d')!.drawImage(canvas,0,0,shot.width,shot.height)
+  shot.width=Math.round(canvas.width*scale)
+  shot.height=Math.round(canvas.height*scale)
+  const ctx=shot.getContext('2d',{willReadFrequently:true})!
+  ctx.drawImage(canvas,0,0,shot.width,shot.height)
+  if(blank(ctx,shot.width,shot.height)){
+    // Retry on the following frames; after ~1s give up and keep the entry without a photo.
+    if(++retries<60)return
+    retries=0
+    pending=undefined
+    return
+  }
+  retries=0
   pending.src=shot.toDataURL('image/jpeg',.82)
   pending=undefined
+  data.lastPhoto=Date.now()
   save()
   const button=document.getElementById('journal')!
   button.classList.add('fresh')
@@ -147,6 +203,17 @@ export function journal(){
       link.title='사진 보기'
       const image=new Image()
       image.alt=event.title
+      image.onload=()=>{
+        // Clean up black photos saved by older versions: drop the image, keep the memory.
+        const probe=document.createElement('canvas')
+        probe.width=probe.height=16
+        const ctx=probe.getContext('2d',{willReadFrequently:true})!
+        ctx.drawImage(image,0,0,16,16)
+        if(!blank(ctx,16,16))return
+        event.src=''
+        link.remove()
+        save()
+      }
       image.src=event.src
       link.append(image)
       row.append(link)

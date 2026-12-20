@@ -212,8 +212,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     log()
     if(tier<2&&length>known.best){
       known.best=length
-      remember('내 가장 큰 물고기 · '+name+' '+length+'cm',.32)
-    }else if(tier>=2&&row.count===1)remember(name+'까지 낚았다',.3)
+      remember('내 가장 큰 물고기 · '+name+' '+length+'cm',.32,'rare')
+    }else if(tier>=2&&row.count===1)remember(name+'까지 낚았다',.3,'rare')
     label(entry[1])
     ui('name').textContent=name+' · '+length+'cm'+(row.count===1?'  ✦':'')
     ui('release').textContent=tier<2?'놓아주기':'치우기'
@@ -416,7 +416,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
             loot.userData.revealed=true
             ui('name').textContent=loot.userData.label+' · 소품함에 보관'
             journal.classList.add('fresh')
-            remember((type==='present'?'크리스마스 선물 · ':'보물상자에서 나온 ')+loot.userData.label)
+            remember((type==='present'?'크리스마스 선물 · ':'보물상자에서 나온 ')+loot.userData.label,.1,'rare')
             audio('treasure')
           }
         }
@@ -466,7 +466,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     catchFish.position.set(0,-.18,.56)
     catchFish.scale.setScalar(.48)
     known.fishLost++
-    remember(known.fishLost+'번째로 물고기를 뺏겼다',.52)
+    remember(known.fishLost+'번째로 물고기를 뺏겼다',.52,'normal','fishLost')
     audio('call')
   }
   const target=new V()

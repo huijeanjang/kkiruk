@@ -400,14 +400,14 @@ function raid(){
         thief.head.add(toys[4])
         toys[4].position.set(0,-.01,.54)
         clipTaken=time
-        remember('봉지 대신 집게를 물어 갔다')
+        remember('봉지 대신 집게를 물어 갔다',.1,'normal')
         return
       }
       stolenPacks.forEach((model,i)=>model.visible=i===kind)
       snatched=time
       hasBag=false
       known.thefts++
-      remember('봉지를 뺏긴 날 · '+known.thefts+'번째',.42)
+      remember('봉지를 뺏긴 날 · '+known.thefts+'번째',.42,'normal','theft')
       audio('rustle')
       bag.animate([{transform:'translateY(-35%) rotate(14deg)',opacity:1},{transform:'translateY(-85%) scale(.3)',opacity:0}],{duration:180})
     }
@@ -1241,7 +1241,7 @@ function touchProp(x:number,y:number){
     burst(prop.position,true)
   }else{
     audio('treasure')
-    remember('부표 옆 풍경 · '+new Date().toLocaleTimeString('ko-KR'),.16)
+    remember('부표 옆 풍경 · '+new Date().toLocaleTimeString('ko-KR'),.16,'rare')
   }
   return true
 }
@@ -1276,7 +1276,7 @@ function place(entry:Entry){
     wear(actor)
     prop.visible=false
     propType=''
-    remember(nickname(actor)+'에게 왕관을 씌웠다')
+    remember(nickname(actor)+'에게 왕관을 씌웠다',.1,'rare')
   }else if(pools[0].includes(entry)){
     propType='bait'
     prop.rotation.z=1.57
@@ -1302,7 +1302,7 @@ function place(entry:Entry){
     prop.position.z+=prop.position.z-bounds.getCenter(new V()).z
   }
   if(type==='keys')explain('키보드를 눌러 연주')
-  if(type==='save'){audio('treasure');explain('부표를 누르면 한 장 더');remember('부표 옆 풍경 · '+new Date().toLocaleTimeString('ko-KR'),.16);return}
+  if(type==='save'){audio('treasure');explain('부표를 누르면 한 장 더');remember('부표 옆 풍경 · '+new Date().toLocaleTimeString('ko-KR'),.16,'rare');return}
   if(type==='stick'){explain('레버 왼쪽이나 오른쪽을 탭');signal=1;lastTouch=time}
   if(type==='shell'){shellBase.copy(prop.position);audio('surf')}
   if(type==='portal')audio('treasure')
@@ -1393,7 +1393,7 @@ function socialize(){
         a.bite=.48
         a.until=time+.42
         audio('call')
-        if(a.settled)remember('옆자리에서 잠을 깨웠다')
+        if(a.settled)remember('옆자리에서 잠을 깨웠다',.1,'routine')
       }
     }else if(socialKind===2){
       b.job=aim.add(new V(.32,1.17+Math.sin(u*2)*.29,-.21))
@@ -1834,7 +1834,7 @@ function presents(){
       scene.add(gift)
       if(forSock){
         fullSock.visible=true;gift.visible=false;giftStart=-50;sockAt=Infinity
-        remember('양말에 뭔가 들어 있다');audio('bells')
+        remember('양말에 뭔가 들어 있다',.1,'rare');audio('bells')
         return
       }
       gift.position.set(-.51,1.87,-3.97)
@@ -1842,7 +1842,7 @@ function presents(){
       gift.scale.setScalar(1.25)
       gift.updateMatrixWorld(true)
       gift.position.y+=railSurface-new T.Box3().setFromObject(tint===-2?present:trinkets[tint]??stationery,true).min.y
-      remember(tint===-2?'산타가 두고 간 상자':tint<0?'갈매기가 종이와 펜을 물어왔다':nickname(giver.i)+'의 선물 · '+finds[tint].name,.65)
+      remember(tint===-2?'산타가 두고 간 상자':tint<0?'갈매기가 종이와 펜을 물어왔다':nickname(giver.i)+'의 선물 · '+finds[tint].name,.65,tint===-2?'rare':'normal',tint===-2?'santa':'gift')
       giftStart=-50
       audio('throw')
     }
@@ -1880,7 +1880,7 @@ function traffic(){
   if(!playing(2)&&time-heist>7&&kind!==3&&time>closeAt&&!birds[2].job&&!press&&birds[2].target<0&&!dialog.open&&camera.rotation.x>-.3){
     peek=time
     sidePeek=peeks%2===1?(peeks%4===1?1:-1):0
-    remember(sidePeek?'옆에서 빼꼼':'렌즈에 불쑥 들어온 얼굴',1.52)
+    remember(sidePeek?'옆에서 빼꼼':'렌즈에 불쑥 들어온 얼굴',1.52,'routine','peek')
     const side=[-1,0,1,-1,1][peeks%5]
     const corner=peeks%5>=3
     peeks++

@@ -244,7 +244,7 @@ export function christmas<B extends Bird>(scene:T.Scene,birds:B[],free:(b:B)=>bo
       aurora.visible=true
       aurora.material.uniforms.phase.value=t
       aurora.material.uniforms.fade.value=Math.sin(Math.PI*u)
-      if(age>8&&age<9)remember('겨울 바다의 오로라')
+      if(age>8&&age<9)remember('겨울 바다의 오로라',.1,'rare')
     }else{
       const {team,pullers}=sleighScene
       if(!team.visible)audio('bells')
@@ -252,7 +252,7 @@ export function christmas<B extends Bird>(scene:T.Scene,birds:B[],free:(b:B)=>bo
       team.position.set(58*(u-.5),14+3*Math.sin(u*Math.PI),-42)
       team.rotation.z=.12*Math.cos(u*Math.PI)
       pullers.forEach((b,j)=>b.flap(t*1.13+j*.47,false))
-      if(age>8&&age<9)remember('산타 썰매를 끄는 여섯 갈매기')
+      if(age>8&&age<9)remember('산타 썰매를 끄는 여섯 갈매기',.1,'rare')
     }
     return true
   }
