@@ -1324,7 +1324,7 @@
     #coach .card {
       position: fixed;
       left: 50%;
-      bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
+      top: 0;
       transform: translateX(-50%);
       width: min(340px, calc(100vw - 32px));
       box-sizing: border-box;
@@ -1332,16 +1332,7 @@
       border-radius: 20px;
       background: #fffdf4;
       box-shadow: 0 16px 50px #06294450;
-      transition: top 0.3s, bottom 0.3s;
-    }
-    #coach .card.mid {
-      bottom: auto;
-      top: 50%;
-      transform: translate(-50%, -50%);
-    }
-    #coach .card.high {
-      bottom: auto;
-      top: max(24px, calc(env(safe-area-inset-top) + 16px));
+      transition: top 0.3s;
     }
     #coach .art {
       width: 46px;

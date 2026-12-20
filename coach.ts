@@ -69,9 +69,22 @@ function place(){
   rings.replaceChildren()
   const shown=targets.map(area).filter((r):r is DOMRect=>!!r)
   for(const r of shown){frame(holes,r,7);frame(rings,r,7)}
-  const top=shown.some(r=>r.top+r.height/2<innerHeight*.4),bottom=shown.some(r=>r.top+r.height/2>innerHeight*.5)
-  card.classList.toggle('mid',top&&bottom)
-  card.classList.toggle('high',bottom&&!top)
+  card.style.top=spot(shown,card.offsetHeight)+'px'
+}
+// Where the card covers the lit areas least: the lowest free gap that fits it, else the
+// spot with the least overlap. Lit areas get the ring and a little air around them.
+function spot(lit:DOMRect[],h:number){
+  const H=document.body.clientHeight||innerHeight
+  const edge=24,air=14
+  const low=edge,high=Math.max(low,H-edge-h)
+  const cover=(y:number)=>lit.reduce((sum,r)=>sum+Math.max(0,Math.min(y+h,r.bottom+air)-Math.max(y,r.top-air)),0)
+  let best=high,least=Infinity
+  for(let y=high;y>=low;y-=4){
+    const c=cover(y)
+    if(c<least-.5){least=c;best=y}
+    if(c===0)break
+  }
+  return best
 }
 function show(i:number){
   at=i
