@@ -13,6 +13,7 @@ import * as T from 'three'
 import {gull,snack,box} from './model'
 import {sea} from './sea'
 import {audio} from './sound'
+import {nudges,done} from './nudge'
 
 const renderer=new T.WebGLRenderer({antialias:true})
 document.body.append(renderer.domElement)
@@ -268,12 +269,14 @@ canvas.onpointermove=e=>{
         pursuer=birds.filter(b=>b.mode!=='rail'&&freeForPlay(b)).sort((a,b)=>a.root.position.distanceToSquared(offerPoint)-b.root.position.distanceToSquared(offerPoint))[0]?.i??-1
       }
       teasing=true
+      done('hand')
       track((e.clientX-vx),(e.clientY-vy))
     }
     return
   }
   if(time-press.t>.32&&time-press.t<.48)insult=time
   hint.style.opacity='0'
+  done('look')
   camera.rotation.y=T.MathUtils.clamp(press.yaw+dx/innerHeight*1.2/camera.zoom,-.63,.63)
   camera.rotation.x=T.MathUtils.clamp(press.pitch+dy/innerHeight/camera.zoom,-1.04,.36)
 
@@ -288,7 +291,12 @@ canvas.onpointerup=e=>{
   if(!drag&&!stick&&!finder.active&&touchProp((e.clientX-vx),(e.clientY-vy)))return
   if(kind===3){
     hint.style.opacity='0'
-    if(!drag)rod.cast((e.clientX-vx),(e.clientY-vy),time)
+    if(!drag){
+      rod.cast((e.clientX-vx),(e.clientY-vy),time)
+      const state=rod.inspect()
+      if(state==='cast')done('cast')
+      if(state==='wind')done('hook')
+    }
     else if(rod.inspect()==='show'&&(e.clientY-vy)-startPoint.y>54&&(e.clientY-vy)-startPoint.y>Math.abs((e.clientX-vx)-startPoint.x)
       &&Math.abs(startPoint.x-innerWidth/2)<Math.min(innerWidth*.4,innerHeight*.3)
       &&Math.abs(startPoint.y-innerHeight/2)<innerHeight*.21)document.getElementById('use')!.click()
@@ -346,6 +354,7 @@ const rod=fishing(scene,camera,explain,place,()=>document.querySelector<HTMLButt
 equipment(k=>{
   cancelHand()
   kind=k
+  if(k===3)rodSince=time
   hasBag=hasFood=true
   portion=1
   choose(held,k)
@@ -441,6 +450,7 @@ function explain(text:string){
 function shake(pour:boolean){
   if(time-shakeAt<.38)return
   shakeAt=time
+  done('bag')
   audio('rustle')
   bag.animate((pour?[68,90,145,150,0]:[0,24,-18,20,-12,0]).map((a,i)=>({
     transform:'translateY('+((i<4&&(pour||i))?(pour?-60:-14):0)+'px) rotate('+(a-10)+'deg)'
@@ -494,6 +504,7 @@ function toss(x:number,y:number,pour=false,j=0){
   f.miss=[.066,.044,.102][kind]+rush*.11
   const amount=pour?1:portion
   if(!pour){
+    done('throw')
     audio('throw')
     count=time-last>5?1:count+1
     if(count%2===0)invite()
@@ -1890,8 +1901,27 @@ function traffic(){
   }
 }
 let winterSky=false,frameStep=0
+// First-visit gestures, in the order a new player tends to need them. Rect centres for buttons.
+let rodSince=0
+const centre=(el:Element)=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
+const onScreen=(p:T.Vector3)=>{p.project(camera);return p.z<1&&Math.abs(p.x)<.95&&Math.abs(p.y)<.95?{x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2}:null}
+const feeding=()=>kind!==3&&hasFood&&held.visible
+const hints=nudges([
+  {gesture:'throw',after:8,spot:()=>feeding()?{x:innerWidth*.5,y:innerHeight*.4}:null},
+  {gesture:'look',after:40,spot:()=>({x:innerWidth*.62,y:innerHeight*.5,dx:-innerWidth*.22})},
+  {gesture:'hand',after:75,spot:()=>{
+    if(!feeding()||portion<1)return null
+    const tip=onScreen(held.localToWorld(new V(0,.27,0)))
+    return tip&&{x:tip.x+innerHeight*.035,y:Math.max(tip.y+innerHeight*.04,innerHeight*.6),dy:-innerHeight*.2}
+  }},
+  {gesture:'bag',after:110,spot:()=>kind!==3&&hasBag&&!bag.disabled?centre(bag):null},
+  {gesture:'tools',after:150,spot:()=>kind!==3?centre(document.getElementById('tools')!):null},
+  {gesture:'cast',after:0,spot:()=>kind===3&&rod.inspect()==='idle'&&time-rodSince>6?{x:innerWidth*.5,y:innerHeight*.38}:null},
+  {gesture:'hook',after:0,urgent:true,spot:()=>kind===3&&rod.inspect()==='bite'?onScreen(rod.gear[2].getWorldPosition(new V())):null}
+])
 function update(dt:number){
-  if(kind===3&&dialog.open&&!document.getElementById("post")!.hidden)return
+  // A cast keeps its timing while a window covers the sea: the float, bite and reel all wait.
+  if(kind===3&&dialog.open&&(rod.inspect()!=='idle'||!document.getElementById("post")!.hidden))return
   frameStep=dt
   time+=dt
   if(press&&!press.drag&&!stolen&&time-press.t>.32&&kind!==3&&hasFood&&!finder.active)offerUntil=time+.16
@@ -1913,6 +1943,7 @@ function update(dt:number){
     callAt=time+7+Math.random()*11
   }
   invitation()
+  hints(time,!dialog.open&&!finder.active&&!press&&bagPointer<0&&prompt===0&&time-lastInput>3&&time-dispersed>5&&time-heist>6&&time-peek>4&&time-giftStart>6)
   const extended=teasing||offering&&stayExtended
   const snapped=teasing&&preview.visible
   held.position.x=damp(held.position.x,extended?hand.x:Math.min(.55,.375*camera.aspect)-prompt*.052,24,dt)

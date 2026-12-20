@@ -17,23 +17,42 @@ function log(){
   try{localStorage.setItem('gull-log',JSON.stringify(book))}catch{}
   const list=ui('entries')
   list.replaceChildren()
-  let found=0
-  pools.forEach((pool,i)=>pool.forEach(([name])=>{
-    const row=book[name]
-    if(!row)return
-    found++
-    const entry=document.createElement('div'),info=document.createElement('small')
-    entry.textContent=name
-    info.textContent=tiers[i]+' · '+row.count+'회 · 최대 '+row.best+'cm · 보관 '+row.kept
-    entry.append(info)
-    if(row.kept){
-      const inspect=document.createElement('button')
-      inspect.textContent='보기'
-      inspect.dataset.name=name
-      entry.prepend(inspect)
-    }
-    list.append(entry)
-  }))
+  let found=0,all=0
+  pools.forEach((pool,i)=>{
+    const heading=document.createElement('h4'),count=document.createElement('span')
+    const blanks=document.createElement('p')
+    blanks.className='unknown'
+    blanks.setAttribute('aria-label','아직 못 만난 '+tiers[i])
+    heading.textContent=tiers[i]
+    heading.append(count)
+    list.append(heading)
+    let mine=0
+    pool.forEach(([name])=>{
+      const row=book[name]
+      if(!row){
+        // Undiscovered slots keep their place but give nothing away.
+        blanks.append(Object.assign(document.createElement('i'),{textContent:'?'}))
+        return
+      }
+      mine++
+      const entry=document.createElement('div'),info=document.createElement('small')
+      entry.textContent=name
+      info.textContent=row.count+'회 · 최대 '+row.best+'cm · 보관 '+row.kept
+      entry.append(info)
+      if(row.kept){
+        const inspect=document.createElement('button')
+        inspect.textContent='보기'
+        inspect.dataset.name=name
+        entry.prepend(inspect)
+      }
+      list.append(entry)
+    })
+    if(blanks.childElementCount)list.append(blanks)
+    count.textContent=mine+' / '+pool.length
+    found+=mine
+    all+=pool.length
+  })
+  ui('bagCount').textContent=found+' / '+all
   ui('total').textContent=found?'기억에 남은 수확':'첫 수확을 기다리는 중'
 }
 export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:string)=>void,place:(e:Entry)=>false|void,equip:()=>void,prize:(index:number)=>T.Group){
@@ -305,8 +324,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     if(state==='bite'&&t-lastSplash>.29){fx.splash(origin,.49);lastSplash=t}
     if(state==='bite'&&elapsed>windowTime){
       fx.splash(origin,.74)
-      if(pirate){
-        credit()
+      // A stolen fish was never landed, so it stays out of the bag and the records.
+      if(pirate&&carrier){
         steal()
         age=0
       }else{reset();notify('입질이 끊겼다')}

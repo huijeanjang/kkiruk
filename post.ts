@@ -104,7 +104,7 @@ function compose(){
   action(online?'보내기':'저장',async()=>{
     if(!strokes.length){note.textContent='그림을 그린 뒤 눌러 주세요.';return}
     if(!online){
-      note.textContent=save()?'여행 기록에 저장했습니다.':'저장 공간을 확인해 주세요.'
+      note.textContent=save()?'그림을 저장했습니다.':'저장 공간을 확인해 주세요.'
       return
     }
     busy=true

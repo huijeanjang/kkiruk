@@ -104,10 +104,17 @@ export function audio(kind:'bells'|'treasure'|'squeak'|'key'|'surf'|'strike'|'me
 }
 const button=document.querySelector('#sound')!,waves=document.querySelector('#waves')!
 const path=waves.getAttribute('d')!
-button.addEventListener('click',()=>{
-  muted=!muted
-  if(!muted&&window.AudioContext)start()
-  if(master)master.gain.value=muted?0:1
+function show(){
   button.setAttribute('aria-label',muted?'소리 켜기':'소리 끄기')
   waves.setAttribute('d',muted?'M16 9l6 6m0-6-6 6':path)
+}
+// Stored on this device only, next to the sea settings.
+try{muted=localStorage.getItem('sea-sound')==='off'}catch{}
+show()
+button.addEventListener('click',()=>{
+  muted=!muted
+  try{muted?localStorage.setItem('sea-sound','off'):localStorage.removeItem('sea-sound')}catch{}
+  if(!muted&&window.AudioContext)start()
+  if(master)master.gain.value=muted?0:1
+  show()
 })

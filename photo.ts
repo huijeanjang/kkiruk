@@ -1,4 +1,5 @@
 import {autoPhoto} from './travel'
+import {vault} from './vault'
 import * as T from 'three'
 export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,gear:T.Object3D[]){
   const recent=document.querySelector<HTMLButtonElement>('#recent')!
@@ -7,7 +8,34 @@ export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Perspecti
   const strip=document.querySelector('#strip')!
   const save=document.querySelector<HTMLAnchorElement>('#save')!
   const share=document.querySelector<HTMLButtonElement>('#share')!
-  const shots:{url:string,file:File,button:HTMLButtonElement}[]=[]
+  const shots:{url:string,file:File,button:HTMLButtonElement,at:number}[]=[]
+  // The 12 newest shots stay on this device between visits.
+  function add(blob:Blob,at:number){
+    const url=URL.createObjectURL(blob)
+    const file=new File([blob],'끼룩-'+at+'.jpg',{type:'image/jpeg'})
+    const button=document.createElement('button'),img=new Image()
+    img.src=preview.src=url
+    img.alt='촬영 사진 '+new Date(at).toLocaleString('ko-KR')
+    button.append(img)
+    strip.prepend(button)
+    const shot={url,file,button,at}
+    button.onclick=()=>select(shot)
+    shots.unshift(shot)
+    if(shots.length>12){
+      const old=shots.pop()!
+      URL.revokeObjectURL(old.url)
+      old.button.remove()
+      vault.remove('album',old.at).catch(()=>{})
+    }
+    select(shot)
+    recent.hidden=false
+  }
+  vault.keys('album').then(async keys=>{
+    for(const at of keys.sort((a,b)=>a-b)){
+      const blob=await vault.get<Blob>('album',at)
+      if(blob&&!shots.some(s=>s.at===at))add(blob,at)
+    }
+  }).catch(()=>{})
   function select(shot:typeof shots[number]){
     frame.src=save.href=shot.url
     save.download=shot.file.name
@@ -86,23 +114,9 @@ export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Perspecti
     crop.toBlob(blob=>{
       shutter.disabled=false
       if(!blob)return
-      const url=URL.createObjectURL(blob)
-      const file=new File([blob],'끼룩-'+Date.now()+'.jpg',{type:'image/jpeg'})
-      const button=document.createElement('button'),img=new Image()
-      img.src=preview.src=url
-      img.alt='촬영 사진 '+new Date().toLocaleTimeString()
-      button.append(img)
-      strip.prepend(button)
-      const shot={url,file,button}
-      button.onclick=()=>select(shot)
-      shots.unshift(shot)
-      if(shots.length>12){
-        const old=shots.pop()!
-        URL.revokeObjectURL(old.url)
-        old.button.remove()
-      }
-      select(shot)
-      recent.hidden=false
+      const at=Date.now()
+      add(blob,at)
+      vault.put('album',at,blob).catch(()=>{})
       recent.animate([{transform:'scale(1.4)'},{transform:'rotate(-6deg)'}],{duration:320})
     },'image/jpeg',.96)
     gear.forEach((g,i)=>g.visible=states[i])

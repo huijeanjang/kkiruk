@@ -26,7 +26,7 @@ export const pools:Entry[][]=[
 export const tiers=['물고기','바다 생물','표류물','바다의 별난 물건']
 export function draw(){
   const u=Math.random(),tier=u<.72?0:u<.94?1:u<.985?2:3
-  if(festive()&&Math.random()<.16){
+  if(festive()&&Math.random()<.06){
     const entry=pools[3].at(Math.random()<.5?-1:-2)!
     return {entry,tier:3,length:entry[3]}
   }

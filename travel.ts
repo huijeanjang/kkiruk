@@ -1,3 +1,5 @@
+import {vault} from './vault'
+// src: '' (no photo), 'vault' (kept in IndexedDB under `at`), or a data URL where IndexedDB is unavailable.
 type Moment={title:string,at:number,src:string,tier?:'rare'|'normal'|'routine'}
 const key='kkikkiruk-travel-1'
 const today=new Date()
@@ -29,6 +31,32 @@ function save(){
     document.getElementById('storage')!.hidden=false
   }
 }
+// Photos: data URLs are read once per session and kept here by moment time.
+const pictures=new Map<number,string>()
+function keep(event:Moment,url:string){
+  pictures.set(event.at,url)
+  vault.put('moments',event.at,url).then(()=>{
+    if(!event.src)return void vault.remove('moments',event.at).catch(()=>{})
+    event.src='vault'
+    save()
+  }).catch(()=>{})
+}
+function forget(event:Moment){
+  pictures.delete(event.at)
+  if(event.src==='vault')vault.remove('moments',event.at).catch(()=>{})
+  event.src=''
+}
+async function picture(event:Moment){
+  if(event.src!=='vault')return event.src
+  const url=pictures.get(event.at)??await vault.get<string>('moments',event.at).catch(()=>undefined)
+  if(url)pictures.set(event.at,url)
+  return url||''
+}
+// Move photos saved by older versions out of localStorage, and drop pictures whose memory is gone.
+for(const event of data.history)if(event.src.startsWith('data:'))keep(event,event.src)
+vault.keys('moments').then(keys=>{
+  for(const at of keys)if(!data.history.some(x=>x.at===at&&x.src))vault.remove('moments',at).catch(()=>{})
+}).catch(()=>{})
 // Return previously handed-in souvenirs once. Keep historic totals, show one playable object per type.
 data.sorted.forEach((amount,i)=>{
   if(amount>0){data.finds[i]=(data.finds[i]||0)+amount;data.sorted[i]=0}
@@ -76,6 +104,7 @@ export function remember(title:string,delay=.1,tier:Tier='normal',tag=title){
     }
     const [gone]=data.history.splice(victim,1)
     if(gone===pending)pending=undefined
+    forget(gone)
   }
   const wantsPhoto=tier==='rare'||!cooling
   if(wantsPhoto&&data.history.includes(event)){
@@ -115,7 +144,10 @@ export function autoPhoto(canvas:HTMLCanvasElement,lost=false){
     return
   }
   retries=0
-  pending.src=shot.toDataURL('image/jpeg',.82)
+  // Shown at once from memory; written to IndexedDB, or kept inline if that is unavailable.
+  const url=shot.toDataURL('image/jpeg',.82)
+  pending.src=url
+  keep(pending,url)
   pending=undefined
   data.lastPhoto=Date.now()
   save()
@@ -153,7 +185,9 @@ function previewMoment(event:Moment){
   const log=document.getElementById('log')!,view=document.getElementById('memory')!
   const dialog=document.querySelector('dialog')!,scroll=dialog.scrollTop
   const photo=view.querySelector('img')!,save=view.querySelector('a')!
-  photo.src=save.href=event.src
+  photo.removeAttribute('src')
+  save.removeAttribute('href')
+  void picture(event).then(url=>{if(url)photo.src=save.href=url})
   photo.alt=event.title
   save.download='끼룩-'+event.at+'.jpg'
   view.querySelector('p')!.textContent=event.title
@@ -210,11 +244,14 @@ export function journal(){
         const ctx=probe.getContext('2d',{willReadFrequently:true})!
         ctx.drawImage(image,0,0,16,16)
         if(!blank(ctx,16,16))return
-        event.src=''
+        forget(event)
         link.remove()
         save()
       }
-      image.src=event.src
+      void picture(event).then(url=>{
+        if(url)image.src=url
+        else{forget(event);link.remove();save()}
+      })
       link.append(image)
       row.append(link)
     }
