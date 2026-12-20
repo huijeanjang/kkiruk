@@ -29,4 +29,10 @@ export function followViewport(resize:()=>void){
   window.addEventListener('pageshow',schedule)
   v?.addEventListener('resize',schedule)
   v?.addEventListener('scroll',schedule)
+  // Body is pinned to the visible area with overflow hidden, so it is a scroll box of its own:
+  // a focus or scrollIntoView on something hanging past its edge would scroll it and bare the
+  // sky-blue background under the canvas. It never scrolls on purpose, so undo it.
+  document.body.addEventListener('scroll',()=>{
+    if(document.body.scrollTop||document.body.scrollLeft)document.body.scrollTo(0,0)
+  },{passive:true})
 }

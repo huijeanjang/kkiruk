@@ -54,7 +54,39 @@ export function accessory(g:T.Group,n:number){
     }
   }else if(n===13){
     piece(g,red,0,0,0,.24,.083)
-    for(let j=0;j<5;j++)box(g,j%2?cream:red,.085,.062,.09,.14,-j*.055,.114)
+    // Stripes meet edge to edge: overlapping ones flicker between red and cream.
+    for(let j=0;j<5;j++)box(g,j%2?cream:red,.085,.055,.09,.14,-j*.055,.114)
+  }else if(n===14){
+    // Bauble hanging from its hook, so it swings from the top.
+    box(g,gold,.016,.05,.016,0,-.02,0)
+    box(g,gold,.075,.045,.075,0,-.06,0)
+    piece(g,0x2f86d6,0,-.17,0,.12)
+    piece(g,0x1f6bb0,0,-.17,0,.124,.03)
+    piece(g,cream,.05,-.13,.08,.025)
+  }else if(n===15){
+    // Candy cane lying on its side, crook to the right.
+    for(let j=0;j<7;j++)box(g,j%2?cream:red,.045,.046,.046,-.16+j*.045,0,0)
+    for(let k=0;k<5;k++){
+      const a=-Math.PI/2+k*Math.PI/4
+      box(g,k%2?red:cream,.046,.046,.046,.14+.055*Math.cos(a),.055+.055*Math.sin(a),0).rotation.z=a
+    }
+    box(g,red,.046,.046,.046,.105,.11,0)
+  }else if(n===16){
+    // Two bells on a red bow, hanging from the top.
+    box(g,red,.15,.04,.05,0,-.01,0)
+    for(const s of [-1,1])box(g,red,.07,.05,.04,s*.05,.02,0).rotation.z=s*.6
+    for(const [x,y] of [[-.065,-.13],[.07,-.15]]){
+      box(g,0x2a6a3a,.012,.09,.012,x*.6,(y-.01)/2,0)
+      piece(g,0xffc22e,x,y,0,.072)
+      box(g,0x5a3a10,.06,.012,.02,x,y-.015,.066)
+    }
+  }else if(n===17){
+    // Five-pointed tree-top star, standing up.
+    for(let k=0;k<5;k++){
+      const a=k*2*Math.PI/5
+      piece(g,0xffd84a,.1*Math.sin(a),.1*Math.cos(a),0,.045,.12,cone).rotation.z=-a
+    }
+    piece(g,0xffe98a,0,0,0,.075,.075)
   }
   bake(g)
 }

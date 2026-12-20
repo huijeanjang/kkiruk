@@ -2,7 +2,7 @@ import {christmas,accessory,parcel,railSurface} from './winter'
 import {festive} from './settings'
 import {followViewport,innerWidth,innerHeight,left as vx,top as vy} from './viewport'
 import {openPost} from './post'
-import {finds,takeFind,spendFind,day,feed,returning,favorite,known,nickname,visits,remember} from './travel'
+import {finds,takeFind,spendFind,day,feed,returning,favorite,known,nickname,visits,remember,festiveLoot} from './travel'
 import {specimen,pools,type Entry} from './catch'
 import {photos} from './photo'
 import {encounters} from './events'
@@ -1802,7 +1802,7 @@ const trinkets=finds.map(({color},index)=>{
 })
 // The carried gift and its reusable version have independent transforms.
 const toys=trinkets.map(object=>object.clone())
-let toyBird=-1,toyKind=-1,toyStart=-100,clipTaken=-100
+let toyBird=-1,toyKind=-1,toyStart=-100,clipTaken=-100,jingled=-9
 const playing=(i:number)=>i===toyBird&&time-toyStart<8
 function clearToy(){
   if(toyKind>=0)toys[toyKind].removeFromParent()
@@ -1839,7 +1839,7 @@ function playFind(index:number){
   clearToy()
   if(kind===3)document.querySelector<HTMLButtonElement>('#items button')!.click()
   cancelHand()
-  toyStart=time
+  toyStart=time;jingled=-9
   toyBird=b.i
   toyKind=index
   const obj=toys[index]
@@ -1868,6 +1868,10 @@ function playFind(index:number){
       obj.rotation.set(0,0,0)
       if(index===11||index===12)obj.position.set(0,(b.i===7||b.i%11===8)?.37:.17,.119)
       if(index===13)obj.position.set(0,-.09,.02)
+      // Bauble and bells hang from the bill, the cane sits in it, the star goes on top.
+      if(index===14||index===16)obj.position.set(0,-.03,.58)
+      if(index===15)obj.position.set(.02,-.03,.52)
+      if(index===17)obj.position.set(0,(b.i===7||b.i%11===8)?.43:.25,.1)
       if(index===5){
         obj.scale.setScalar(.88)
         obj.position.set(0,.181,.203)
@@ -1903,6 +1907,15 @@ function toyScene(){
   if(toyKind===6)toys[6].rotation.z=-.17+.11*Math.sin(6*u)
   if(toyKind===7)toys[7].rotation.z=.55*Math.sin(4*u)
   if(toyKind===8)toys[8].rotation.z=.35*Math.sin(u*7)
+  if(toyKind===14)toys[14].rotation.z=.45*Math.sin(u*3)
+  if(toyKind===15)toys[15].rotation.z=.08*Math.sin(u*5)
+  if(toyKind===16){
+    // Shaken in bursts, with a jingle each time.
+    const shake=Math.max(0,Math.sin(u*2.2))
+    toys[16].rotation.z=.35*Math.sin(u*14)*shake
+    if(shake>.95&&u-jingled>2){jingled=u;audio('bells')}
+  }
+  if(toyKind===17)toys[17].rotation.y=u*1.6
   if(toyKind===9)toys[9].children[1].rotation.z=-8*u+Math.sin(3*u)
   if(toyKind===10){
     const horn=toys[10].children,puff=Math.max(0,Math.sin(4*u))**3
@@ -2004,7 +2017,7 @@ sock.visible=fullSock.visible=present.visible=false
 let sockAt=Infinity,forSock=false,courier=6,firstBox=true,detour=-10
 const sockButton=document.getElementById('stocking')!
 function unwrap(){
-  const i=11+Math.floor(Math.random()*3)
+  const i=festiveLoot()
   takeFind(i);audio('treasure')
   explain(finds[i].name+' · 소품함에 보관')
   document.getElementById('journal')!.classList.add('fresh')

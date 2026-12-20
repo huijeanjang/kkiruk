@@ -19,8 +19,14 @@ export const finds=[
   {name:'생일 나팔',color:0xfa703f},
   {name:'산타 모자',color:0xcb3433},
   {name:'루돌프 머리띠',color:0x9a6036},
-  {name:'줄무늬 목도리',color:0x289876}
+  {name:'줄무늬 목도리',color:0x289876},
+  {name:'트리 장식볼',color:0x2f86d6},
+  {name:'지팡이 사탕',color:0xf04a4a},
+  {name:'징글벨',color:0xffc22e},
+  {name:'트리 꼭대기 별',color:0xffd84a}
 ]
+// Christmas keepsakes: what a present or a full sock holds.
+export const festiveFinds=[11,12,13,14,15,16,17]
 const gems=[{name:"달빛 진주",color:0xffe3a1},{name:"산호 진주",color:0xff8473},{name:"파도 진주",color:0x6adeff}]
 const data={sorted:Array<number>(finds.length).fill(0),finds:Array<number>(finds.length).fill(0),pearls:[0,0,0],visits:0,fed:Array<number>(36).fill(0),favorites:Array<number>(36).fill(-1),friend:-1,history:[] as Moment[],thefts:0,fishLost:0,last:'',best:0,crown:-1,seen:{} as Record<string,number>,lastPhoto:0}
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
@@ -165,6 +171,16 @@ export function feed(i:number,k:number){
   }
   data.last=['새우깡','식빵','멸치'][k]
   save()
+}
+// A present mostly brings a Christmas keepsake not yet found; otherwise any Christmas one,
+// and now and then an everyday keepsake, so the box keeps surprising.
+export function festiveLoot(){
+  const missing=festiveFinds.filter(i=>!data.finds[i])
+  const pick=(list:number[])=>list[Math.floor(Math.random()*list.length)]
+  const u=Math.random()
+  if(missing.length&&u<.75)return pick(missing)
+  if(u<.85)return pick(festiveFinds)
+  return Math.floor(Math.random()*11)
 }
 export function takeFind(i:number){
   data.finds[i]++

@@ -1,6 +1,6 @@
 import {count as stat,caughtOne} from './stats'
 import {innerWidth,innerHeight} from './viewport'
-import {journal as showHistory,remember,known,finds,takeFind} from './travel'
+import {journal as showHistory,remember,known,finds,takeFind,festiveLoot} from './travel'
 import * as T from 'three'
 import {box} from './model'
 import {pole,spray} from './fishingFX'
@@ -360,8 +360,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     }
     if(type==='chest'||type==='present'){
       opened=time
-      const missing=finds.map((_,i)=>i).filter(i=>(type==='present'?i>=11:i<11)&&!known.finds[i])
-      const i=missing.length?missing[Math.floor(Math.random()*missing.length)]:type==='present'?11+Math.floor(Math.random()*3):Math.floor(Math.random()*11)
+      const missing=finds.map((_,i)=>i).filter(i=>i<11&&!known.finds[i])
+      const i=type==='present'?festiveLoot():missing.length?missing[Math.floor(Math.random()*missing.length)]:Math.floor(Math.random()*11)
       takeFind(i)
       const loot=prize(i)
       loot.visible=true
