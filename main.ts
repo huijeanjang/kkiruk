@@ -14,6 +14,9 @@ import {gull,snack,box} from './model'
 import {sea} from './sea'
 import {audio} from './sound'
 import {nudges,done} from './nudge'
+import {count as stat,testing} from './stats'
+import {coaching,areas} from './coach'
+import './tours'
 
 const renderer=new T.WebGLRenderer({antialias:true})
 document.body.append(renderer.domElement)
@@ -31,6 +34,29 @@ camera.add(held)
 held.position.z=-1
 held.rotation.set(-.48,-.4,.48)
 held.scale.setScalar(.56)
+// Screen area of the snack in hand, for the first tour to light up.
+areas.held=()=>{
+  if(!held.visible||kind===3)return null
+  camera.updateMatrixWorld()
+  held.updateMatrixWorld(true)
+  const box=new T.Box3()
+  held.traverseVisible(o=>{
+    const mesh=o as T.Mesh
+    if(!mesh.isMesh)return
+    mesh.geometry.boundingBox||mesh.geometry.computeBoundingBox()
+    box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld))
+  })
+  if(box.isEmpty())return null
+  const view=renderer.domElement.getBoundingClientRect()
+  let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity
+  for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+    const p=new V(x,y,z).project(camera)
+    const sx=view.left+(p.x+1)/2*view.width,sy=view.top+(1-p.y)/2*view.height
+    l=Math.min(l,sx);r=Math.max(r,sx);t=Math.min(t,sy);b=Math.max(b,sy)
+  }
+  l=Math.max(l,view.left);t=Math.max(t,view.top);r=Math.min(r,view.right);b=Math.min(b,view.bottom)
+  return r>l&&b>t?new DOMRect(l,t,r-l,b-t):null
+}
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
@@ -270,6 +296,7 @@ canvas.onpointermove=e=>{
       }
       teasing=true
       done('hand')
+      stat('hand')
       track((e.clientX-vx),(e.clientY-vy))
     }
     return
@@ -380,6 +407,20 @@ box(oldPack,0xffedba,.395,.25,.113,0,.036,0)
 box(oldPack,0xff8421,.414,.053,.112,0,-.237,0)
 for(let i=-1;i<=1;i++)box(oldPack,0xffb62b,.056,.19,.052,i*.089,.3,0).rotation.z=-i*.29
 let heist=-40,raidAt=42,snatched=-40
+// Test panel: start an event at once, skipping the waits that keep normal play calm.
+let forceRaid=false,forceGift=false,forcePeek=false
+function summon(b:Bird){
+  if(playing(b.i))clearToy()
+  b.target=-1
+  b.carryUntil=0
+  b.out=false
+  if(b.root.visible)return
+  b.root.visible=true
+  b.arrived=time
+  b.fold=0
+  b.root.position.copy(orbit(b.i,time))
+  change(b,'fly',8)
+}
 const grabPoint=new V(),escapePoint=new V()
 // Match the actual package when a bird takes it.
 const stolenPacks=[...bag.querySelectorAll('svg')].map((art,i)=>{
@@ -395,7 +436,10 @@ const stolenPacks=[...bag.querySelectorAll('svg')].map((art,i)=>{
 })
 function raid(){
   const thief=birds[3]
-  if(!playing(3)&&time-lastInput<15&&time-dispersed>10&&hasBag&&!finder.active&&time>raidAt&&kind!==3&&camera.rotation.x>-.22&&!dialog.open&&!press&&bagPointer<0&&thief.target<0&&time-peek>6){
+  const forced=forceRaid&&hasBag&&!finder.active&&kind!==3&&!dialog.open&&!press&&bagPointer<0&&time-heist>2.7
+  if(forced)summon(thief)
+  if(forced||!playing(3)&&time-lastInput<15&&time-dispersed>10&&hasBag&&!finder.active&&time>raidAt&&kind!==3&&camera.rotation.x>-.22&&!dialog.open&&!press&&bagPointer<0&&thief.target<0&&time-peek>6){
+    forceRaid=false
     heist=time
     raidAt=time+62+Math.random()*45
     grabPoint.set(-.62*camera.aspect,-.74,-1.95).applyMatrix4(camera.matrixWorld)
@@ -418,6 +462,7 @@ function raid(){
       snatched=time
       hasBag=false
       known.thefts++
+      stat('theft')
       remember('봉지를 뺏긴 날 · '+known.thefts+'번째',.42,'normal','theft')
       audio('rustle')
       bag.animate([{transform:'translateY(-35%) rotate(14deg)',opacity:1},{transform:'translateY(-85%) scale(.3)',opacity:0}],{duration:180})
@@ -453,6 +498,8 @@ function shake(pour:boolean){
   if(time-shakeAt<.38)return
   shakeAt=time
   done('bag')
+  if(pour)done('pour')
+  stat(pour?'pour':'shake')
   audio('rustle')
   bag.animate((pour?[68,90,145,150,0]:[0,24,-18,20,-12,0]).map((a,i)=>({
     transform:'translateY('+((i<4&&(pour||i))?(pour?-60:-14):0)+'px) rotate('+(a-10)+'deg)'
@@ -507,6 +554,7 @@ function toss(x:number,y:number,pour=false,j=0){
   const amount=pour?1:portion
   if(!pour){
     done('throw')
+    stat('throw')
     audio('throw')
     count=time-last>5?1:count+1
     if(count%2===0)invite()
@@ -881,7 +929,7 @@ function moveBird(b:Bird,dt:number,offering:boolean){
   head.rotation.z=damp(head.rotation.z,dancing?.29*beat:watching?.24*Math.sign(b.look):closeup?.28*Math.sin(time*3):b.settled?b.look*.23:0,14,dt)
   head.position.y=.063+.058*stretch+.014*ruffle+b.fold*.112-.038*bob-.075*droop-.32*dip
   head.position.z=.345+.077*stretch+(tapping?.09*peckBounce:0)+.067*bob+.09*dip-.09*groom+(rail?prompt*.11:0)+(teasing&&rail?.13*Math.abs(Math.sin(5*time)):0)
-  const standing=!!b.job&&velocity.length()<1.35&&((propType==='boot'&&actor===i)||(i===4&&rod.perched()))
+  const standing=!!b.job&&velocity.length()<1.35&&((['boot','cart','ring'].includes(propType)&&actor===i)||(i===4&&rod.perched()))
   b.flap(time*(i===4?1.32:1+i*.03)+i*1.7,!!f||lure||velocity.y>1.6||shake>.01,standing?1:b.fold*(1-.81*shake),grounded||hopping||standing,Math.max(b.nap,blink),ruffle,hopping?Math.sin(hopPhase*Math.PI):0)
   b.wake.visible=water&&b.settled
   b.wake.position.set(p.x,.025,p.z)
@@ -1235,8 +1283,37 @@ function wear(i:number){
 if(known.crown>=0)wear(known.crown)
 const shellBase=new V()
 let duckStart=0,lastTouch=-10,signal=0
+// Props that answer a tap. propHit marks the one big moment (pop, drop, cast, punch); -10 before it.
+const tappable=['duck','stick','keys','save','cart','can','anchor','rod','ticket']
+let propTaps=0,propHit=-10,dropped=false,jolt=-10
+const propFrom=new V(),propLand=new V(),dropV=new V(),rodWater=new V()
+const rodLine=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),new T.LineBasicMaterial({color:0xf1fcff}))
+rodLine.frustumCulled=false
+rodLine.visible=false
+const rodFish=specimen(pools[0][0])
+rodFish.scale.setScalar(.42)
+rodFish.rotation.z=Math.PI/2
+rodFish.visible=false
+scene.add(rodLine,rodFish)
+// A fizz of small spray bits rising from a point; power scales speed and spread.
+function fizz(pos:T.Vector3,n:number,power=1){
+  for(let i=0;i<n;i++){
+    const c=crumbs[cursor++%crumbs.length]
+    // Same size range as burst(): scale follows life.
+    c.life=.3+.07*power
+    c.mesh.position.copy(pos)
+    c.mesh.material=spray
+    c.v.set((Math.random()-.5)*power,1.1+Math.random()*2.4*power,(Math.random()-.5)*power)
+  }
+}
+function startle(){
+  for(const b of birds)if(b.root.visible&&b.mode==='rail'&&b.i!==balanced)change(b,'fly',6)
+}
 function touchProp(x:number,y:number){
-  if(!prop.visible||!['duck','stick','keys','save'].includes(propType)||rod.inspect()!=='idle')return false
+  if(!prop.visible||!tappable.includes(propType)||rod.inspect()!=='idle')return false
+  // Finished props let the tap through to the usual throw.
+  if(propHit>=0&&['can','anchor','ticket'].includes(propType))return false
+  if(propType==='rod'&&propHit>=0&&time-propHit<4.2)return false
   const center=prop.getWorldPosition(new V()).project(camera)
   const dx=x-(1+center.x)*innerWidth/2,dy=y-(1-center.y)*innerHeight/2
   const width=propType==='keys'?Math.max(56,innerHeight*.098):48
@@ -1252,15 +1329,49 @@ function touchProp(x:number,y:number){
   }else if(propType==='duck'){
     audio('squeak')
     burst(prop.position,true)
+  }else if(propType==='cart'){
+    audio('rustle')
+  }else if(propType==='can'){
+    const top=prop.getWorldPosition(new V()).add(new V(0,.2,0))
+    if(++propTaps<3){
+      // Flat soda: a sorry little fizz.
+      fizz(top,1+propTaps,.45)
+      audio('throw')
+    }else{
+      propHit=time
+      fizz(top,30,2.2)
+      burst(top,true)
+      audio('strike');audio('water')
+      startle()
+      remember('세 번 흔든 캔이 결국 터졌다',.2)
+    }
+  }else if(propType==='anchor'){
+    propHit=time
+    // Thrown clear of the hull so the splash shows beyond the rail.
+    dropV.set(0,1.7,-4.6)
+    audio('rustle')
+  }else if(propType==='rod'){
+    propHit=time
+    claimed=false
+    propTaps=0
+    const tip=prop.children[0].localToWorld(new V(.19,.38,0))
+    rodWater.set(tip.x+1.6,.08,-11)
+    audio('throw')
+  }else if(propType==='ticket'){
+    propHit=time
+    box(prop.children[0],0x1d2a38,.07,.07,.075,.3,.08,0)
+    audio('reel')
   }else{
     audio('treasure')
     remember('부표 옆 풍경 · '+new Date().toLocaleTimeString('ko-KR'),.16,'rare')
   }
+  done('prop')
   return true
 }
 function place(entry:Entry){
   if(entry[1]==='sock'&&sock.visible){explain('난간에 이미 양말이 있다');return false}
   const type=entry[1]
+  stat('prop')
   if(type==='sock'){
     sock.visible=true
     sockAt=time+16+Math.random()*21
@@ -1278,6 +1389,10 @@ function place(entry:Entry){
   propType=type
   propAt=time
   claimed=false
+  propTaps=0
+  propHit=-10
+  dropped=false
+  rodLine.visible=rodFish.visible=false
   actor=returning>=0&&birds[returning].root.visible?returning:0
   const center=-4*Math.tan(camera.rotation.y)/(1-.055*Math.tan(camera.rotation.y))
   const x=[.32,-.56,.95,-1.05].map(dx=>center+dx).find(x=>birds.every(b=>b.mode!=='rail'||Math.abs(b.root.position.x-x)>.68))??center
@@ -1314,6 +1429,9 @@ function place(entry:Entry){
     prop.position.y+=railSurface-bounds.min.y
     prop.position.z+=prop.position.z-bounds.getCenter(new V()).z
   }
+  propFrom.copy(prop.position)
+  // The life ring is thrown overboard and lands a little out to sea.
+  if(type==='ring')propLand.set(prop.position.x*.5+.6,.1,-11.5)
   if(type==='keys')explain('키보드를 눌러 연주')
   if(type==='save'){audio('treasure');explain('부표를 누르면 한 장 더');remember('부표 옆 풍경 · '+new Date().toLocaleTimeString('ko-KR'),.16,'rare');return}
   if(type==='stick'){explain('레버 왼쪽이나 오른쪽을 탭');signal=1;lastTouch=time}
@@ -1327,6 +1445,7 @@ function playWithProps(){
   if(t>20||t>8&&['bait','octo'].includes(propType)){
     if(propType==='octo')audio('water')
     prop.visible=false
+    rodLine.visible=rodFish.visible=false
     propType=''
     return
   }
@@ -1356,6 +1475,101 @@ function playWithProps(){
     return
   }
   if(propType==='save'){prop.rotation.y=.055+pulse*3.14;return}
+  const hit=time-propHit,dt=frameStep
+  if(propType==='can'){
+    if(propHit<0){prop.rotation.z=.2*pulse*Math.sin((time-lastTouch)*30);return}
+    // Pops off the rail, spins once and clatters back down.
+    prop.position.y=propFrom.y+Math.max(0,3.1*hit-4.9*hit*hit)
+    prop.rotation.z=hit<.63?hit*10:0
+    if(hit>3.5){prop.visible=false;propType=''}
+    return
+  }
+  if(propType==='anchor'){
+    if(propHit<0)return
+    if(prop.position.y>-1.6){
+      dropV.y-=9.8*dt
+      prop.position.addScaledVector(dropV,dt)
+      prop.rotation.z=Math.PI/2*Math.max(0,1-hit*1.6)
+      if(!dropped&&prop.position.y<.1){
+        dropped=true
+        const sea=prop.position.clone().setY(.1)
+        burst(sea,true);fizz(sea,24,2)
+        audio('water');audio('strike')
+        jolt=time
+        startle()
+        remember('비상용 닻을 내렸다',.2)
+      }
+    }else{prop.visible=false;propType=''}
+    return
+  }
+  if(propType==='ticket'){
+    if(propHit<0)return
+    const u=Math.max(0,hit-.45)
+    if(u>0&&!claimed){
+      claimed=true
+      // The next round: everyone scatters, then a fresh crowd gathers.
+      document.getElementById('shoo')!.click()
+      remember('다음 판 입장권을 썼다',.3)
+    }
+    prop.position.set(propFrom.x+u*2.6,propFrom.y+u*1.5+.25*Math.sin(u*5),propFrom.z-u*1.4)
+    prop.rotation.set(-Math.PI*.41+u*4,.055+u*2.3,u*3)
+    if(u>3.6){prop.visible=false;propType=''}
+    return
+  }
+  if(propType==='rod'){
+    const active=propHit>=0&&hit<4.2
+    rodLine.visible=active
+    if(!active){rodFish.visible=false;return}
+    const model=prop.children[0]
+    model.rotation.z=.22*Math.sin(Math.PI*clamp(hit/.45,0,1))
+    const tip=model.localToWorld(new V(.19,.38,0)),end=new V()
+    // Cast out, wait for a nibble, then reel a sprat back up the line.
+    if(hit<.6)end.copy(tip).lerp(rodWater,hit/.6).setY(Math.max(rodWater.y,T.MathUtils.lerp(tip.y,rodWater.y,hit/.6)+Math.sin(Math.PI*hit/.6)*.8))
+    else if(hit<1.8){end.copy(rodWater);end.y+=.04*Math.sin(time*9)}
+    else end.copy(rodWater).lerp(tip,T.MathUtils.smoothstep(hit,1.8,3.1)).add(new V(0,-.18,0))
+    // propTaps counts the stages of this cast: splash, bite, back at the tip.
+    if(hit>=.6&&propTaps<1){propTaps=1;burst(rodWater,true);audio('water')}
+    if(hit>=1.8&&propTaps<2){propTaps=2;fizz(rodWater,8,.8);audio('strike')}
+    const geo=rodLine.geometry.attributes.position as T.BufferAttribute
+    geo.setXYZ(0,tip.x,tip.y,tip.z);geo.setXYZ(1,end.x,end.y,end.z);geo.needsUpdate=true
+    rodFish.visible=!claimed&&hit>=1.8&&hit<3.1
+    if(rodFish.visible){
+      rodFish.position.copy(end).add(new V(0,-.12,0))
+      rodFish.rotation.z=Math.PI/2+.5*Math.sin(time*18)
+      // The actor gull swoops in for it; whatever it misses swings onto the rail.
+      if(!b.out&&b.target<0&&!reserved(b.i)&&time-dispersed>4)b.job=rodFish.position.clone().add(new V(0,.05,.35))
+      if(b.root.position.distanceTo(rodFish.position)<.55){
+        claimed=true
+        feed(actor,2)
+        carry(b,2,1)
+        audio('eat')
+        remember('낚싯대가 낚은 멸치를 갈매기가 채 갔다')
+      }
+    }
+    if(hit>=3.1&&propTaps<3){propTaps=3;if(!claimed){burst(tip);claimed=true}}
+    return
+  }
+  if(propType==='sandal'&&claimed){
+    if(!dropped){
+      // Off to look for the other one, then it gives up over the water.
+      const u=time-propHit
+      if(!b.out&&!reserved(b.i))b.job=new V(Math.sin(u*1.3)*3.2,4.2+.5*Math.sin(u*2.2),-9+Math.cos(u*1.3)*2.4)
+      if(u>4.6){scene.attach(prop);dropped=true;dropV.set(0,0,0)}
+      return
+    }
+    if(prop.position.y>.12){
+      dropV.y-=9.8*dt
+      prop.position.addScaledVector(dropV,dt)
+      prop.rotation.z+=dt*5
+      if(prop.position.y<=.12){
+        prop.position.y=.12
+        burst(prop.position,true)
+        audio('water')
+        propAt=Math.min(propAt,time-14)
+      }
+    }else prop.position.y=.12+.04*Math.sin(time*2.5)
+    return
+  }
   const spot=prop.position.clone()
   if(propType==='duck'){
     prop.rotation.z=.45*pulse
@@ -1366,7 +1580,37 @@ function playWithProps(){
     for(let j=1;j<=7;j++)prop.children[0].children[j].rotation.z=Math.sin(j+t*9)*.37
     spot.copy(prop.position).add(new V(.87,.4,-.25))
   }else if(propType==='boot')spot.add(new V(0,.36,0))
-  else if(propType==='bait'){
+  else if(propType==='cart'){
+    // No wheels: a tap sets it rocking, and the passenger with it.
+    prop.rotation.z=.24*pulse*Math.sin((time-lastTouch)*16)
+    spot.add(new V(0,.4,0))
+  }else if(propType==='ring'){
+    const q=clamp(t/1.1,0,1)
+    if(q<1){
+      prop.position.copy(propFrom).lerp(propLand,q)
+      prop.position.y+=Math.sin(Math.PI*q)*2.2
+      prop.rotation.set(-Math.PI*.41-q*Math.PI*.09,.055,q*6)
+      prop.scale.setScalar(.69+q*1.25)
+      return
+    }
+    if(!claimed){claimed=true;burst(propLand,true);fizz(propLand,12,1.2);audio('water')}
+    // Bobs and drifts on the swell, with a gull riding in it.
+    const drift=t-1.1
+    prop.position.set(propLand.x+Math.sin(drift*.35)*1.1+drift*.1,.1+.06*Math.sin(t*2.4),propLand.z-drift*.08)
+    prop.rotation.set(-Math.PI/2+.08*Math.sin(t*2.1),0,.08*Math.cos(t*1.7))
+    spot.copy(prop.position).add(new V(0,.3,0))
+  }else if(propType==='sandal'){
+    spot.add(new V(0,.13,-.2))
+    if(b.root.position.distanceTo(spot)<.5){
+      b.head.add(prop)
+      prop.position.set(0,-.04,.58)
+      prop.rotation.set(0,0,Math.PI/2)
+      prop.scale.setScalar(.55)
+      claimed=true
+      propHit=time
+      remember('갈매기가 슬리퍼 짝을 찾으러 갔다')
+    }
+  }else if(propType==='bait'){
     if(claimed)return
     spot.add(new V(0,.13,-.39))
     if(b.root.position.distanceTo(spot)<.48){
@@ -1576,6 +1820,7 @@ function playFind(index:number){
     if(bag.classList.contains('clipped')){explain('이미 집게가 꽂혀 있다');return}
     if(kind===3)document.querySelector<HTMLButtonElement>('#items button')!.click()
     if(!spendFind(index))return
+    stat('toy')
     if(!hasBag)document.querySelectorAll<HTMLButtonElement>('#items button')[kind].click()
     bag.classList.add('clipped')
     bag.animate([{rotate:'0deg'},{rotate:'13deg'},{rotate:'0deg'}],320)
@@ -1780,6 +2025,7 @@ pickup.onclick=()=>{
   if(tint===-2){unwrap();return}
   if(tint===-1){audio("rustle");void openPost(true,sendPost);return}
   takeFind(tint)
+  stat('gift')
   audio('eat')
   const log=document.getElementById('journal')!
   log.classList.add('fresh')
@@ -1816,7 +2062,10 @@ function presents(){
   pickup.hidden=true
   postalFlight()
   const post=time<=sockAt&&time>mailAt&&time-delivered>26
-  if(time-giftStart>6&&!winter.owns(giver.i)&&!playing(giver.i)&&(time>giftAt||post||time>sockAt)&&time>offerUntil&&!finder.active&&time-dispersed>10&&time-peek>4&&time-last>2&&time>giver.carryUntil&&giver.target<0&&giver.root.visible&&!giver.out&&!giver.job&&!press&&!dialog.open){
+  const forced=forceGift&&(time>giftAt||post||time>sockAt)&&time-giftStart>6&&!winter.owns(giver.i)&&!finder.active&&!press&&!dialog.open
+  if(forced)summon(giver)
+  if(forced||time-giftStart>6&&!winter.owns(giver.i)&&!playing(giver.i)&&(time>giftAt||post||time>sockAt)&&time>offerUntil&&!finder.active&&time-dispersed>10&&time-peek>4&&time-last>2&&time>giver.carryUntil&&giver.target<0&&giver.root.visible&&!giver.out&&!giver.job&&!press&&!dialog.open){
+    forceGift=false
     forSock=time>sockAt
     if(post){
       mailAt=time+postDelay()
@@ -1874,7 +2123,7 @@ function presents(){
   }
 }
 function traffic(){
-  if(time-dispersed<13)return
+  if(time-dispersed<13&&!forcePeek)return
   const visitors=birds.filter(b=>b.root.visible&&!b.out)
   const desired=Math.min(birds.length,7+Math.floor(time/3.8)+(time-last<13?6:0))
   if(time>arrival){
@@ -1890,7 +2139,10 @@ function traffic(){
     }
     turnover=time+3+Math.random()*4
   }
-  if(!playing(2)&&time-heist>7&&kind!==3&&time>closeAt&&!birds[2].job&&!press&&birds[2].target<0&&!dialog.open&&camera.rotation.x>-.3){
+  const forced=forcePeek&&kind!==3&&!dialog.open&&!press
+  if(forced&&!(peeks%2))summon(birds[2])
+  if(forced||!playing(2)&&time-heist>7&&kind!==3&&time>closeAt&&!birds[2].job&&!press&&birds[2].target<0&&!dialog.open&&camera.rotation.x>-.3){
+    forcePeek=false
     peek=time
     sidePeek=peeks%2===1?(peeks%4===1?1:-1):0
     remember(sidePeek?'옆에서 빼꼼':'렌즈에 불쑥 들어온 얼굴',1.52,'routine','peek')
@@ -1899,13 +2151,16 @@ function traffic(){
     peeks++
     face.set(side*.49*camera.aspect,corner?.36:-.16,-1.49).applyMatrix4(camera.matrixWorld)
     edge.set(side*1.6*camera.aspect,corner?.85:0,0).applyQuaternion(camera.quaternion)
+    // A cued peek starts just out of frame, where the approach begins.
+    if(forced&&!sidePeek)birds[2].root.position.copy(face).addScaledVector(edge,1.3)
     closeAt=time+25+Math.random()*23
   }
 }
 let winterSky=false,frameStep=0
 // First-visit gestures, in the order a new player tends to need them. Rect centres for buttons.
 let rodSince=0
-const centre=(el:Element)=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
+// Button rects are in page coordinates; hints, like the canvas, use the visible viewport (mobile zoom, keyboard).
+const centre=(el:Element)=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2-vx,y:r.top+r.height/2-vy}}
 const onScreen=(p:T.Vector3)=>{p.project(camera);return p.z<1&&Math.abs(p.x)<.95&&Math.abs(p.y)<.95?{x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2}:null}
 const feeding=()=>kind!==3&&hasFood&&held.visible
 const hints=nudges([
@@ -1913,6 +2168,8 @@ const hints=nudges([
   {gesture:'refill',after:0,spot:()=>!hasBag&&kind!==3&&time-snatched>6.3?centre(document.getElementById('tools')!):null},
   {gesture:'throw',after:8,spot:()=>feeding()?{x:innerWidth*.5,y:innerHeight*.4}:null},
   {gesture:'look',after:40,spot:()=>({x:innerWidth*.62,y:innerHeight*.5,dx:-innerWidth*.22})},
+  // Pushing the bag upward pours a whole handful: many players never find it alone.
+  {gesture:'pour',after:60,spot:()=>kind!==3&&hasBag&&!bag.disabled?{...centre(bag),dy:-70}:null},
   {gesture:'hand',after:75,spot:()=>{
     if(!feeding()||portion<1)return null
     const tip=onScreen(held.localToWorld(new V(0,.27,0)))
@@ -1921,6 +2178,7 @@ const hints=nudges([
   {gesture:'bag',after:110,spot:()=>kind!==3&&hasBag&&!bag.disabled?centre(bag):null},
   {gesture:'tools',after:150,spot:()=>kind!==3?centre(document.getElementById('tools')!):null},
   {gesture:'cast',after:0,spot:()=>kind===3&&rod.inspect()==='idle'&&time-rodSince>6?{x:innerWidth*.5,y:innerHeight*.38}:null},
+  {gesture:'prop',after:0,spot:()=>prop.visible&&tappable.includes(propType)&&propHit<0&&time-propAt>1.5?onScreen(prop.getWorldPosition(new V())):null},
   {gesture:'hook',after:0,urgent:true,spot:()=>kind===3&&rod.inspect()==='bite'?onScreen(rod.gear[2].getWorldPosition(new V())):null}
 ])
 function update(dt:number){
@@ -1941,13 +2199,15 @@ function update(dt:number){
       visitor=birds.find(a=>a.root.visible&&time>a.carryUntil&&!a.out&&a.target<0&&gift.parent!==a.head&&a.i!==balanced)?.i??0
   }
   if(offering||time>hintUntil)hint.style.opacity='0'
+  const thud=Math.max(0,1-(time-jolt)/.6)
+  camera.position.set(thud*.05*Math.sin(time*61),3.2+thud*.04*Math.sin(time*47),0)
   camera.updateMatrixWorld()
   if(time>callAt){
     audio('call')
     callAt=time+7+Math.random()*11
   }
   invitation()
-  hints(time,!dialog.open&&!finder.active&&!press&&bagPointer<0&&prompt===0&&time-lastInput>3&&time-dispersed>5&&time-heist>6&&time-peek>4&&time-giftStart>6)
+  hints(time,!coaching()&&!dialog.open&&!finder.active&&!press&&bagPointer<0&&prompt===0&&time-lastInput>3&&time-dispersed>5&&time-heist>6&&time-peek>4&&time-giftStart>6)
   const extended=teasing||offering&&stayExtended
   const snapped=teasing&&preview.visible
   held.position.x=damp(held.position.x,extended?hand.x:Math.min(.55,.375*camera.aspect)-prompt*.052,24,dt)
@@ -2022,8 +2282,45 @@ function update(dt:number){
 }
 if(location.hash==='#postcard')void openPost(true,sendPost)
 const clock=new T.Clock()
+let speed=1
+// ?test opens the test panel, online only with the review key (the review and stats pages link
+// here with it). Its code loads only then, so players never download it.
+async function admin(){
+  if(!document.documentElement.hasAttribute('data-post'))return true
+  const fromLink=location.hash.length>40?location.hash.slice(1):''
+  if(fromLink)history.replaceState(null,'',location.pathname+location.search)
+  const key=fromLink||sessionStorage.getItem('review-key')||''
+  if(!key)return false
+  const r=await fetch('/admin',{method:'POST',headers:{Authorization:'Bearer '+key}}).catch(()=>null)
+  if(!r?.ok)return false
+  sessionStorage.setItem('review-key',key)
+  return true
+}
+if(testing)void admin().then(ok=>ok?import('./debug'):undefined).then(m=>m?.panel({
+  speed:(v:number)=>{speed=v},
+  place:(e:Entry)=>{
+    if(kind===3&&rod.inspect()!=='idle')return explain('낚시를 마치면 꺼낼 수 있어요')
+    dialog.close()
+    place(e)
+  },
+  give:(i:number)=>{takeFind(i);document.getElementById('journal')!.classList.add('fresh')},
+  play:(i:number)=>{if(!known.finds[i])takeFind(i);playFind(i)},
+  gift:()=>{giftAt=time;mailAt=Math.max(mailAt,time+40);forceGift=true},
+  letter:()=>{mailAt=time;delivered=-50;forceGift=true},
+  theft:()=>{forceRaid=true},
+  peek:()=>{forcePeek=true},
+  sock:()=>{sockAt=time;forceGift=true},
+  leap:()=>{shoal.set(0,0,-9);pendingShoal=undefined;jumpAt=time},
+  encounter:(type:'boat'|'air'|'sea',k:number)=>visitSea.cue(type,k),
+  meteor:()=>visitSea.meteor(),
+  sky:(k:number)=>winter.cue(k),
+  rig:(e:Entry)=>rod.rig(e),
+  hurry:()=>rod.hurry(),
+  chase:()=>rod.chase(),
+  moment:(text:string)=>remember(text,0,'rare'),
+}))
 renderer.setAnimationLoop(()=>{
-  update(Math.min(clock.getDelta(),.05))
+  update(Math.min(clock.getDelta(),.05)*speed)
   finder.render()
 })
 

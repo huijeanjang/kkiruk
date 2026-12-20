@@ -16,7 +16,7 @@ dialog{width:min(92vw,512px);border:0;border-radius:8px;background:#fff9eb;color
 dialog::backdrop{background:#07151d99}
 dialog p{margin:0 0 10px}
 </style>
-<h1>그림 편지 검토</h1><p id="status"></p><canvas id="pending" width="512" height="512"></canvas>
+<h1>그림 편지 검토 <a id="stats" href="/stats" style="font-size:15px;color:#156255">지표 보기</a> <a id="test" href="/?test" style="font-size:15px;color:#156255">게임 테스트</a></h1><p id="status"></p><canvas id="pending" width="512" height="512"></canvas>
 <nav><button id="reject">반려 · 삭제</button><button id="next">새로고침</button><button id="approve">승인</button></nav>
 <h2>승인된 그림 앨범</h2><p id="albumNote"></p><div id="album"></div>
 <dialog id="viewer">
@@ -28,6 +28,8 @@ dialog p{margin:0 0 10px}
 <script>
 const token=location.hash.slice(1),ctx=document.querySelector('#pending').getContext('2d')
 if(token)history.replaceState(null,'',location.pathname)
+document.querySelector('#stats').href='/stats#'+token
+document.querySelector('#test').href='/?test#'+token
 const label=document.querySelector('#status'),buttons=document.querySelectorAll('body > nav button')
 const viewer=document.querySelector('#viewer'),big=viewer.querySelector('canvas').getContext('2d')
 const album=document.querySelector('#album'),albumNote=document.querySelector('#albumNote')

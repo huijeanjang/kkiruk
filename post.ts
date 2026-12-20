@@ -1,3 +1,4 @@
+import {count as stat} from './stats'
 import {festive} from './settings'
 import {remember} from './travel'
 
@@ -111,6 +112,7 @@ function compose(){
     note.textContent='보내는 중…'
     try{
       await request({action:'send',ink:strokes.map(([, ...points])=>[0,...points])})
+      stat('letter_sent')
       if(festive())ctx.drawImage(stamp,420,10,82,82)
       strokes=[];save();dialog.close();fly(paper)
       remember('그림 편지 · 검토 대기')
@@ -155,6 +157,7 @@ export async function openPost(arrival:boolean,send:(drawing:HTMLCanvasElement)=
       online=true
       letter=r.id||''
       incoming=r.ink||[]
+      if(r.ink)stat('letter_got')
     }catch{online=false}
     finally{busy=false;discovered=true}
   }

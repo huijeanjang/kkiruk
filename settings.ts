@@ -1,5 +1,5 @@
 const dialog=document.querySelector('dialog')!
-for(const [button,panel] of [['recent','album'],['help','guide'],['gear','settings'],['tools','picker']]){
+for(const [button,panel] of [['recent','album'],['gear','settings'],['tools','picker']]){
   document.getElementById(button)!.onclick=()=>{
     dialog.querySelectorAll('section').forEach(s=>s.hidden=s.id!==panel)
     dialog.showModal()

@@ -199,7 +199,8 @@ export function christmas<B extends Bird>(scene:T.Scene,birds:B[],free:(b:B)=>bo
   const hat=group(santa.head,0,.172,.124);accessory(hat,11)
   const antlers=group(deer.head,0,.17,.112);accessory(antlers,12)
   const ruby=new T.Mesh(sphere,new T.MeshStandardMaterial({color:red,emissive:0xff251c}))
-  ruby.position.set(0,.027,.48);ruby.scale.setScalar(.081);deer.head.add(ruby)
+  // Sits on the tip of the bill (tip at z .63), not through it.
+  ruby.position.set(0,-.022,.665);ruby.scale.setScalar(.068);deer.head.add(ruby)
   const wool=group(scarf.head,0,-.09,.02);accessory(wool,13)
   const tail=group(scarf.root,.145,.083,.25)
   for(let j=0;j<11;j++)box(tail,j%2?cream:red,.106,.043,.136,0,0,-j*.135)
@@ -220,7 +221,7 @@ export function christmas<B extends Bird>(scene:T.Scene,birds:B[],free:(b:B)=>bo
   }))
   aurora.position.set(0,20,0);aurora.renderOrder=-4;world.add(aurora)
   let next=18,kind=0,start=-50,bird:B|undefined,other:B|undefined,off=-10,grabbed=false,bulbSeat=-.6
-  let last=0,bells=11,skyStart=-80,skyAt=36,skyKind=0,slip=8,slipAt=-20
+  let last=0,bells=11,skyStart=-80,skyAt=36,skyKind=0,slip=8,slipAt=-20,wantKind=-1
   const stolenOrnament=ornament.clone(),stolenNose=nose.clone()
   function finish(){
     stolenOrnament.removeFromParent();stolenNose.removeFromParent()
@@ -230,12 +231,15 @@ export function christmas<B extends Bird>(scene:T.Scene,birds:B[],free:(b:B)=>bo
     const dark=scene.userData.darkness>.85
     if(!festive()||!dark){
       aurora.visible=sleighScene.team.visible=false
-      skyStart=-80;skyAt=t+35
+      skyStart=-80
+      // A sky the test panel asked for waits for the dark instead of being put off.
+      if(wantKind<0)skyAt=t+35
       return false
     }
-    if(t>=skyAt&&!busy){
+    if(t>=skyAt&&(!busy||wantKind>=0)){
       skyStart=t
-      skyKind=Math.random()<.32?1:0
+      skyKind=wantKind>=0?wantKind:Math.random()<.32?1:0
+      wantKind=-1
       skyAt=t+124+Math.random()*110
     }
     const age=t-skyStart,u=age/(skyKind?25:18)
@@ -336,6 +340,8 @@ export function christmas<B extends Bird>(scene:T.Scene,birds:B[],free:(b:B)=>bo
       if(kind===0){ornament.visible=true;nose.visible=true}
     }
   }
-  return {update,sky,pecking:(i:number)=>kind===0&&bird?.i===i,owns:(i:number)=>bird?.i===i||other?.i===i||!!bird&&kind===2&&i===scarf.i}
+  // Test panel: 0 sleigh, 1 aurora, as soon as the night is dark enough.
+  const cue=(k:number)=>{wantKind=k;skyAt=0}
+  return {update,sky,cue,pecking:(i:number)=>kind===0&&bird?.i===i,owns:(i:number)=>bird?.i===i||other?.i===i||!!bird&&kind===2&&i===scarf.i}
 }
 

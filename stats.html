@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>끼룩 지표</title>
+<style>
+:root{--ink:#163e51;--muted:#5d7380;--line:#ded5c4;--bar:#1f7a6b;--paper:#fff9eb;--card:#fffdf6}
+body{margin:4vh auto;width:min(94vw,980px);color:var(--ink);background:var(--paper);font:15px/1.45 sans-serif}
+h1{margin:0}h2{margin:34px 0 10px;font-size:18px}h3{margin:0 0 8px;font-size:15px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header div{display:flex;gap:8px;align-items:center}
+select,button,a.button{padding:8px 12px;border:0;border-radius:5px;background:#ddd7c9;color:inherit;font:inherit;font-weight:bold;text-decoration:none}
+#status{color:var(--muted);min-height:1.4em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.tile small{display:block;color:var(--muted)}
+.tile b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;overflow:auto}
+.bars{display:flex;align-items:flex-end;gap:2px;height:150px;border-bottom:1px solid var(--line);padding-top:6px}
+.bars div{flex:1;min-width:3px;background:var(--bar);border-radius:4px 4px 0 0;position:relative}
+.bars div:hover{background:#0f5246}
+.bars div:empty{min-height:0}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:4px}
+#tip{position:fixed;pointer-events:none;background:#163e51;color:white;padding:6px 9px;border-radius:5px;font-size:13px;white-space:pre;display:none;z-index:2}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--muted);font-weight:normal;font-size:13px}
+.meter{display:inline-block;width:70px;height:6px;border-radius:3px;background:#e9e2d3;vertical-align:middle;margin-left:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--bar)}
+.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+#errors p{margin:0 0 8px;overflow-wrap:anywhere}
+</style>
+<header>
+  <h1>끼룩 지표</h1>
+  <div>
+    <select id="span" aria-label="기간">
+      <option value="7">최근 7일</option><option value="14" selected>최근 14일</option><option value="30">최근 30일</option><option value="90">최근 90일</option><option value="180">최근 180일</option>
+    </select>
+    <button id="reload">새로고침</button>
+    <a class="button" id="review" href="/review">편지 검토</a>
+    <a class="button" id="test" href="/?test">게임 테스트</a>
+  </div>
+</header>
+<p id="status"></p>
+<section class="tiles" id="tiles"></section>
+
+<h2>날짜별 방문자</h2>
+<div class="panel"><div class="bars" id="daily"></div><div class="axis" id="dailyAxis"></div>
+<table id="dailyTable" style="margin-top:12px"></table></div>
+
+<div class="grid" style="margin-top:14px">
+  <div class="panel"><h3>한 번 방문의 플레이 시간</h3><div class="bars" id="lengths"></div><div class="axis" id="lengthAxis"></div></div>
+  <div class="panel"><h3>접속 시각 (한국 시간)</h3><div class="bars" id="hours"></div><div class="axis"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>23시</span></div></div>
+</div>
+
+<h2>놀이</h2>
+<div class="grid">
+  <div class="panel"><h3>행동</h3><table id="play"></table><p class="note">해 본 방문 = 그 행동을 한 번 이상 한 방문의 비율</p></div>
+  <div class="panel"><h3>낚시</h3><table id="fishing"></table></div>
+</div>
+<div class="grid" style="margin-top:14px">
+  <div class="panel"><h3>튜토리얼 (손끝 안내)</h3><table id="tutorial"></table><p class="note">안내 = 손끝 점이 나온 횟수 · 익힘 = 그 동작을 처음 해 본 브라우저 수</p></div>
+  <div class="panel"><h3>여행 기록에 남은 순간</h3><table id="moments"></table><h3 style="margin-top:16px">설정 (방문이 끝날 때 기준)</h3><table id="settings"></table></div>
+</div>
+
+<h2>많이 잡은 것</h2>
+<div class="panel"><table id="catches"></table></div>
+
+<h2>그림 편지 (최근 7일)</h2>
+<section class="tiles" id="mail"></section>
+
+<h2>오류</h2>
+<div class="panel" id="errors"></div>
+<div id="tip"></div>
+<script>
+const token=location.hash.slice(1)||sessionStorage.getItem('review-key')||''
+if(location.hash){sessionStorage.setItem('review-key',token);history.replaceState(null,'',location.pathname)}
+document.querySelector('#review').href='/review#'+token
+document.querySelector('#test').href='/?test#'+token
+const $=s=>document.querySelector(s),tip=$('#tip')
+const n=v=>Number(v||0).toLocaleString('ko-KR')
+const pct=(a,b)=>b?Math.round(100*a/b)+'%':'–'
+const time=s=>{s=Math.round(s||0);return s<60?s+'초':s<3600?Math.floor(s/60)+'분 '+(s%60)+'초':Math.floor(s/3600)+'시간 '+Math.floor(s%3600/60)+'분'}
+const names={
+  throw:'먹이 던지기',pour:'봉지 쏟기',shake:'봉지 흔들기',hand:'손으로 주기',prop:'소품 꺼내기',toy:'선물 놀이',gift:'갈매기 선물 받기',
+  photo:'사진 찍기',letter_sent:'그림 편지 보내기',letter_got:'그림 편지 받기',theft:'봉지 뺏김',
+  fish:'잡은 것 (전체)',fish_tier0:'물고기',fish_tier1:'바다 생물',fish_tier2:'표류물',fish_tier3:'별난 물건',fish_stolen:'갈매기가 채 감',fish_missed:'입질 놓침',
+  moment_rare:'특별한 순간',moment_normal:'보통 순간',moment_routine:'일상 순간',error:'오류'
+}
+const gestures={throw:'먹이 던지기',look:'둘러보기',pour:'봉지 쏟기',hand:'손으로 주기',bag:'봉지 흔들기',tools:'도구 버튼',cast:'낚싯대 던지기',hook:'챔질',refill:'봉지 다시 받기',prop:'소품 탭'}
+const settingNames={hour:'시간',weather:'날씨',theme:'테마',sound:'소리'}
+const values={cycle:'낮과 노을 순환',now:'기기 현재 시각',random:'무작위',6:'새벽',12:'한낮',18:'노을',0:'한밤',live:'실제 날씨',clear:'맑음',cloud:'흐림',rain:'비',fog:'안개',snow:'눈',christmas:'크리스마스',normal:'기본',off:'끔'}
+
+function tile(parent,label,value,sub=''){
+  const d=document.createElement('div');d.className='tile'
+  d.innerHTML='<small></small><b></b><span></span>'
+  d.children[0].textContent=label;d.children[1].textContent=value;d.children[2].textContent=sub
+  parent.append(d)
+}
+function bars(el,items){
+  el.replaceChildren()
+  const max=Math.max(1,...items.map(x=>x.value))
+  for(const item of items){
+    const d=document.createElement('div')
+    d.style.height=(item.value?Math.max(2,100*item.value/max):0)+'%'
+    d.onmousemove=e=>{tip.textContent=item.tip;tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY-10+'px'}
+    d.onmouseleave=()=>tip.style.display='none'
+    el.append(d)
+  }
+}
+function table(el,head,rows){
+  el.replaceChildren()
+  const tr=el.insertRow()
+  for(const h of head){const th=document.createElement('th');th.textContent=h;tr.append(th)}
+  if(!rows.length){const td=el.insertRow().insertCell();td.colSpan=head.length;td.textContent='아직 기록이 없어요.';return}
+  for(const row of rows){
+    const r=el.insertRow()
+    for(const cell of row){
+      const td=r.insertCell()
+      if(cell&&typeof cell==='object'){td.textContent=cell.text;const m=document.createElement('span');m.className='meter';m.innerHTML='<i></i>';m.firstChild.style.width=Math.min(100,cell.share*100)+'%';td.append(m)}
+      else td.textContent=cell
+    }
+  }
+}
+function days(from,to){
+  const out=[],d=new Date(from+'T00:00:00Z'),end=new Date(to+'T00:00:00Z')
+  while(d<=end){out.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+1)}
+  return out
+}
+async function load(){
+  $('#status').textContent='불러오는 중…'
+  try{
+    const r=await fetch('/stats/'+$('#span').value,{method:'POST',headers:{Authorization:'Bearer '+token}})
+    if(!r.ok)throw Error(r.status)
+    show(await r.json())
+    $('#status').textContent=new Date().toLocaleString('ko-KR')+' 기준 · 하루는 한국 시간으로 나눠요'
+  }catch(e){$('#status').textContent=String(e.message)==='403'?'관리자 키가 없어요. 온라인-검토.cmd로 연 검토 화면에서 “지표” 링크로 들어오세요.':'불러오지 못했어요.'}
+}
+function show(s){
+  const t=s.total,ret=s.retention||{}
+  const tiles=$('#tiles');tiles.replaceChildren()
+  tile(tiles,'지금 (최근 10분 시작)',n(s.live),'방문')
+  tile(tiles,'방문자',n(t.visitors),'서로 다른 브라우저')
+  tile(tiles,'방문 수',n(t.sessions),'1인당 '+(t.visitors?(t.sessions/t.visitors).toFixed(1):'–')+'회')
+  tile(tiles,'처음 온 사람',n(t.fresh),pct(t.fresh,t.visitors)+' · 방문자 중')
+  tile(tiles,'이틀 이상 온 사람',n(s.returning),pct(s.returning,t.visitors)+' · 방문자 중')
+  tile(tiles,'평균 플레이',time(t.avg),'한 번 방문에')
+  tile(tiles,'총 플레이',time(t.seconds),'모든 방문 합계')
+  tile(tiles,'30초 안에 떠남',pct(t.bounce,t.sessions),n(t.bounce)+'회')
+  tile(tiles,'모바일',pct(t.mobile,t.sessions),'방문 중')
+  tile(tiles,'다음 날 다시 옴',pct(ret.d1,ret.cohort1),'처음 온 '+n(ret.cohort1)+'명 중')
+  tile(tiles,'7일 안에 다시 옴',pct(ret.d7,ret.cohort7),'처음 온 지 7일 지난 '+n(ret.cohort7)+'명 중')
+
+  const byDay=Object.fromEntries(s.daily.map(d=>[d.day,d])),list=days(s.from,s.today)
+  bars($('#daily'),list.map(day=>{const d=byDay[day]||{};return {value:d.visitors||0,tip:day+'\n방문자 '+n(d.visitors)+' · 처음 '+n(d.fresh)+'\n방문 '+n(d.sessions)+' · 평균 '+time(d.avg)}}))
+  $('#dailyAxis').innerHTML='<span></span><span></span>'
+  $('#dailyAxis').children[0].textContent=s.from.slice(5);$('#dailyAxis').children[1].textContent=s.today.slice(5)
+  table($('#dailyTable'),['날짜','방문자','처음 온 사람','방문','평균 플레이','30초 안에 떠남','모바일'],
+    s.daily.slice().reverse().map(d=>[d.day,n(d.visitors),n(d.fresh),n(d.sessions),time(d.avg),pct(d.bounce,d.sessions),pct(d.mobile,d.sessions)]))
+
+  const lengthNames=['30초 미만','30초–2분','2–5분','5–15분','15–30분','30분 이상']
+  const byLength=Object.fromEntries(s.lengths.map(x=>[x.b,x.n]))
+  bars($('#lengths'),lengthNames.map((name,i)=>({value:byLength[i]||0,tip:name+' · '+n(byLength[i])+'회 ('+pct(byLength[i]||0,t.sessions)+')'})))
+  $('#lengthAxis').innerHTML=lengthNames.map(x=>'<span>'+x+'</span>').join('')
+  const byHour=Object.fromEntries(s.hours.map(x=>[x.hour,x.n]))
+  bars($('#hours'),Array.from({length:24},(_,h)=>({value:byHour[h]||0,tip:h+'시 · 방문 '+n(byHour[h])})))
+
+  const acts=Object.fromEntries(s.actions.map(a=>[a.k,a]))
+  const row=k=>{const a=acts[k]||{n:0,sessions:0};return [names[k]||k,n(a.n),{text:pct(a.sessions,t.sessions),share:t.sessions?a.sessions/t.sessions:0},t.sessions?(a.n/t.sessions).toFixed(1):'–']}
+  table($('#play'),['','횟수','해 본 방문','방문당'],['throw','pour','shake','hand','prop','toy','gift','photo','letter_sent','letter_got','theft'].map(row))
+  table($('#fishing'),['','횟수','해 본 방문','방문당'],['fish','fish_tier0','fish_tier1','fish_tier2','fish_tier3','fish_stolen','fish_missed'].map(row))
+  table($('#moments'),['','횟수','있었던 방문','방문당'],['moment_rare','moment_normal','moment_routine'].map(row))
+  table($('#tutorial'),['동작','안내','익힘','방문자 중'],Object.entries(gestures).map(([g,name])=>{
+    const shown=acts['hint_'+g]?.n||0,learned=acts['learn_'+g]?.n||0
+    return [name,n(shown),n(learned),{text:pct(learned,t.visitors),share:t.visitors?Math.min(1,learned/t.visitors):0}]
+  }))
+  const sets=s.actions.filter(a=>a.k.startsWith('set_')).map(a=>{const [,kind,...v]=a.k.split('_');const value=v.join('_');return [(settingNames[kind]||kind)+' · '+(values[value]||value),n(a.sessions),{text:pct(a.sessions,t.sessions),share:t.sessions?a.sessions/t.sessions:0}]})
+  table($('#settings'),['','방문','비율'],sets)
+
+  const caughtTotal=s.catches.reduce((a,c)=>a+c.n,0)
+  table($('#catches'),['이름','잡은 횟수','비율'],s.catches.map(c=>[c.k,n(c.n),{text:pct(c.n,caughtTotal),share:caughtTotal?c.n/caughtTotal:0}]))
+
+  const m=s.mail||{},mail=$('#mail');mail.replaceChildren()
+  tile(mail,'보낸 그림',n(m.sent),'최근 7일');tile(mail,'승인',n(m.approved),pct(m.approved,m.sent));tile(mail,'배달된 편지',n(m.delivered),'지금 남아 있는 편지 기준');tile(mail,'남은 제보',n(m.reports),'검토 화면에서 처리')
+
+  const errors=$('#errors');errors.replaceChildren()
+  const errorCount=acts.error?.n||0
+  const head=document.createElement('p');head.textContent='오류가 난 방문 '+n(acts.error?.sessions||0)+'회 · 오류 '+n(errorCount)+'건'+(errorCount?' (방문마다 첫 메시지만 모아요)':'')
+  errors.append(head)
+  for(const e of s.errors){const p=document.createElement('p');p.textContent=n(e.n)+'회 · '+new Date(e.last).toLocaleString('ko-KR')+'\n'+e.e;p.style.whiteSpace='pre-wrap';errors.append(p)}
+}
+$('#span').onchange=load
+$('#reload').onclick=load
+load()
+</script></html>

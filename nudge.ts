@@ -1,6 +1,7 @@
+import {count as stat} from './stats'
 // Wordless first-visit hints. A ghost fingertip acts out one gesture the player has not found yet,
 // once, then never again on this device. Trying a gesture yourself retires its hint for good.
-export type Gesture='throw'|'look'|'hand'|'bag'|'tools'|'cast'|'hook'|'refill'
+export type Gesture='throw'|'look'|'hand'|'bag'|'tools'|'cast'|'hook'|'refill'|'prop'|'pour'
 // [x, y] in viewport pixels, plus an optional travel for drags.
 export type Spot={x:number,y:number,dx?:number,dy?:number}
 type Plan={gesture:Gesture,after:number,spot:()=>Spot|null,urgent?:boolean}
@@ -28,12 +29,21 @@ export function done(g:Gesture){
   if(current===g)hide()
   if(tried[g])return
   tried[g]=1
+  stat('learn_'+g)
   store()
 }
 document.getElementById('tools')!.addEventListener('click',()=>done('tools'))
 // Any touch while a hint plays means the player has taken over: stop it, it was seen.
 document.addEventListener('pointerdown',()=>{if(current)hide()},true)
 
+// Test panel: forget that a gesture (or every gesture) was tried, so its hint can play again.
+export function replay(g?:Gesture){
+  if(g)delete tried[g]
+  else tried={}
+  store()
+  hide()
+  lastShown=-gap
+}
 export function nudges(plans:Plan[]){
   return (time:number,quiet:boolean)=>{
     if(current){
@@ -49,6 +59,7 @@ export function nudges(plans:Plan[]){
       const spot=plan.spot()
       if(!spot)continue
       current=plan.gesture
+      stat('hint_'+plan.gesture)
       until=time+showFor
       lastShown=time
       // Seen once is enough; it will not come back even if the player ignores it.

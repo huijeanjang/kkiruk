@@ -1,3 +1,4 @@
+import {count as stat,caughtOne} from './stats'
 import {innerWidth,innerHeight} from './viewport'
 import {journal as showHistory,remember,known,finds,takeFind} from './travel'
 import * as T from 'three'
@@ -73,6 +74,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
   scene.add(line)
   const tip=new V(),origin=new V(),hook=new V(),finish=new V(),drop=new V()
   let state:State='idle',time=0,start=0,next=0,progress=0,spin=0,lastTick=0
+  // Test panel: the next cast lands this entry, and no gull steals it.
+  let rigged:Entry|undefined,testCatch=false,testChase=false
   let viewing=false
   let landed=draw(),dash=false,jump=false,pirate=false,seen=false,active=false
   let carrier:T.Group|undefined,percher:T.Group|undefined
@@ -80,6 +83,68 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
   const struggle=1.04
   let windowTime=1.22,perfect=false,lastSplash=-10,deep=false,stirred=false
   let backlash=0,tension=0,pullAt=-10
+  // Before a bite the float twitches: small taps, and now and then a dip that almost goes
+  // under and bobs back up. Times are seconds before the bite, so they follow `next`.
+  type Twitch={at:number,depth:number,len:number,fake:boolean,done:boolean}
+  let twitches:Twitch[]=[]
+  function plan(){
+    twitches=[]
+    if(trick)return
+    let at=-.42-Math.random()*.12
+    twitches.push({at,depth:.07+Math.random()*.04,len:.2,fake:false,done:false})
+    const fakeOut=Math.random()<.62
+    for(let k=0;k<1+Math.floor(Math.random()*3);k++){
+      at-=.42+Math.random()*.6
+      if(at<-2.7)break
+      const fake=fakeOut&&k===0&&at<-.9
+      twitches.push({at,depth:fake?.27+Math.random()*.08:.05+Math.random()*.07,len:fake?.52:.17+Math.random()*.06,fake,done:false})
+      // A quick second tap right after, like a fish mouthing the bait.
+      if(!fake&&Math.random()<.4)twitches.push({at:at+.24,depth:.05,len:.15,fake:false,done:false})
+    }
+  }
+  // Placed from the catch's own path, so the miss always lines up with it.
+  function chase(a:number){
+    const jaw=predator.userData.jaw as T.Group
+    const side=new V(1,0,0).applyQuaternion(camera.quaternion)
+    side.y=0
+    side.normalize()
+    predator.rotation.set(0,Math.atan2(-side.z,side.x),0)
+    let back=0,y=-.08+.03*Math.sin(a*30),tilt=0,open=0
+    // Out in open water, well before the catch reaches the rail.
+    if(a<.2){
+      // Trailing just under the surface, closing in from behind.
+      back=.6+1.6*(1-a/.2)
+    }else if(a<.36){
+      const s=(a-.2)/.16
+      back=.6-.45*s
+      y=-.08+(hook.y-.62+.08)*Math.sin(Math.PI*.5*s)
+      tilt=.7*s
+      open=Math.sin(Math.PI*Math.min(1,s*1.4))
+      if(chaseStep===0){chaseStep=1;fx.splash(predator.position,1.05);audio('water');remember('큰 물고기가 쫓아왔다',.3,'rare')}
+    }else{
+      const s=Math.min(1,(a-.36)/.24)
+      back=.15-.5*s
+      const peak=hook.y-.62
+      y=peak+(-.9-peak)*s*s
+      tilt=.7-1.6*s
+      if(chaseStep===1&&y<0){chaseStep=2;fx.splash(predator.position,.95);audio('water')}
+    }
+    predator.position.copy(hook).addScaledVector(side,-back)
+    predator.position.y=y
+    predator.rotation.z=tilt
+    jaw.rotation.z=-.75*open
+    predator.visible=a<.6||y>-.6
+  }
+  // Fast drop, slower rise.
+  function twitch(elapsed:number){
+    let y=0
+    for(const w of twitches){
+      const u=(elapsed-w.at)/w.len
+      if(u<=0||u>=1)continue
+      y+=w.depth*(u<.28?T.MathUtils.smoothstep(u,0,.28):1-T.MathUtils.smoothstep(u,.28,1))
+    }
+    return y
+  }
   const reelOrigin=new V(),right=new V(),haulPoint=new V()
   function movingSpot(t:number){
     return spot.set(2.26*Math.sin(t*.63),0,-15.4-2.18*Math.cos(t*.46))
@@ -128,13 +193,39 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     ui('name').textContent=name+(tier<2?' · 최대 '+best+'cm':'')+' · 보관 '+kept
   }
   let trick=0,early=-10,hooked=false,recorded=false,contest=0
+  // A big fish that sometimes chases a small catch: it trails the line with its fin up,
+  // lunges at the catch with its mouth open, and drops back empty. Seen side-on, head to +x.
   const predator=new T.Group(),spot=new V()
-  const body=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshLambertMaterial({color:0x126683}))
-  body.scale.set(.66,.14,.225)
-  predator.add(body)
-  box(predator,0x15526b,.29,.065,.35,-.59,0,0).rotation.y=.75
+  {
+    const skin=new T.MeshLambertMaterial({color:0x2c6f8c,flatShading:true})
+    const belly=new T.MeshLambertMaterial({color:0xa9d6df,flatShading:true})
+    const top=new T.Mesh(new T.OctahedronGeometry(1),skin)
+    top.scale.set(.62,.17,.2)
+    top.position.y=.02
+    const under=new T.Mesh(new T.OctahedronGeometry(1),belly)
+    under.scale.set(.56,.13,.18)
+    under.position.set(.02,-.035,0)
+    predator.add(top,under)
+    box(predator,0x245f79,.2,.18,.04,-.04,.2,0).rotation.z=-.5
+    for(const s of [-1,1])box(predator,0x245f79,.26,.07,.04,-.7,s*.09,0).rotation.z=s*.62
+    for(const s of [-1,1])box(predator,0x245f79,.14,.04,.03,.1,-.12,s*.1).rotation.z=.5
+    for(const s of [-1,1]){
+      box(predator,0xffffff,.07,.07,.02,.38,.06,s*.15)
+      box(predator,0x10161d,.035,.045,.025,.395,.06,s*.155)
+    }
+    // Lower jaw, hinged at the back of the mouth.
+    const jaw=new T.Group()
+    jaw.position.set(.42,-.02,0)
+    box(jaw,0x245f79,.24,.045,.16,.1,0,0)
+    box(jaw,0xd94a4a,.18,.02,.12,.09,.03,0)
+    predator.add(jaw)
+    predator.userData.jaw=jaw
+  }
+  predator.visible=false
   scene.add(predator)
-  predator.scale.setScalar(2.3)
+  predator.scale.setScalar(2.1)
+  // 0 trailing, 1 lunged, 2 fell back.
+  let chaseStep=0
   function cast(x:number,y:number,t:number){
     if(state==='show'&&['chest','present'].includes(landed.entry[1])&&opened<0){
       const ray=new T.Raycaster()
@@ -209,13 +300,24 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       landed.entry=entry[Math.floor(Math.random()*entry.length)]
       landed.length=Math.round(landed.entry[3]*(.48+.52*Math.random()))
     }
+    // The chase is for small fish; a cued one picks a small catch.
+    if(testChase&&!rigged&&landed.tier!==0){const small=pools[0];landed={entry:small[Math.floor(Math.random()*small.length)],tier:0,length:0};landed.length=Math.round(landed.entry[3]*.6)}
+    if(rigged){
+      landed={entry:rigged,tier:pools.findIndex(p=>p.includes(rigged!)),length:rigged[3]}
+      rigged=undefined
+    }
     const u=Math.random()
-    trick=u<.12?1:u<.21?2:u<.35&&landed.tier===0?3:0
-    next=t+(trick===1||trick===2?4.82:shoal?2.02+Math.random()*.58:2.55+Math.random()*1.48)
+    trick=testChase?3:u<.12?1:u<.21?2:u<.35&&landed.tier===0?3:0
+    testChase=false
+    chaseStep=0
+    next=t+(trick===1||trick===2?4.82:shoal?2.4+Math.random()*.7:3.1+Math.random()*1.9)
+    plan()
     windowTime=deep?.88:landed.tier>=2?1.46:1.03+.29*Math.random()
     dash=landed.length>=100&&landed.tier<2
     jump=landed.tier<2&&Math.random()<.48
     pirate=(landed.tier===0&&Math.random()<.37)||landed.entry[1]==='puff'
+    if(testCatch)pirate=false
+    testCatch=false
     catchFish.clear()
     catchFish.add(specimen(landed.entry))
     audio('throw')
@@ -226,6 +328,9 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     const {entry,length,tier}=landed,name=entry[0]
     const row=book[name]??={count:0,best:0,kept:0}
     row.count++
+    stat('fish')
+    stat('fish_tier'+tier)
+    caughtOne(name)
     row.best=Math.max(length,row.best)
     log()
     if(tier<2&&length>known.best){
@@ -306,12 +411,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     const showSpot=on&&state==='idle'
     movingSpot(t)
     if(showSpot&&t-lastSplash>1.72){fx.splash(spot,.29);lastSplash=t}
-    predator.visible=on&&trick===3&&state==='wind'
-    if(predator.visible){
-      predator.position.copy(origin).lerp(finish,progress*.72)
-      predator.position.y=.09+Math.sin(progress*Math.PI)*.49
-      predator.position.x-=2.6-progress*3
-    }
+    predator.visible=on&&trick===3&&state==='wind'&&chaseStep<3
     if(state==='cast'&&age>.99){state='wait';audio('water');fx.splash(origin,.67)}
     if(state==='wait'&&t>=next){
       state='bite'
@@ -320,6 +420,12 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       audio('strike')
       if(pirate)audio('call')
     }
+    if(state==='wait')for(const w of twitches){
+      // A deep fake-out stirs the water a little, like the real thing but smaller.
+      if(w.done||elapsed<w.at)continue
+      w.done=true
+      if(w.fake){fx.splash(origin,.3);audio('water')}
+    }
     if(state==='bite'&&t-lastSplash>.29){fx.splash(origin,.49);lastSplash=t}
     if(state==='bite'&&elapsed>windowTime){
       fx.splash(origin,.74)
@@ -327,7 +433,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       if(pirate&&carrier){
         steal()
         age=0
-      }else{reset();notify('입질이 끊겼다')}
+      }else{reset();stat('fish_missed');notify('입질이 끊겼다')}
     }
     if(state==='wind'){
       if(dash&&progress>.45&&contest===0&&!seen){
@@ -359,7 +465,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     const pull=reeling?Math.sin(Math.PI*clamp((t-pullAt)/.46,0,1))**2:0
     const load=T.MathUtils.lerp(reeling?.52*(1-progress):.08,1.08+.24*Math.sin(t*20),tension)
     const lift=reeling?progress:state==='show'?1:0
-    const nibble=state==='wait'?Math.max(0,1-Math.abs(elapsed+.47)*6):0
+    const nibble=state==='wait'?twitch(elapsed)*6:0
     rod.rotation.set(-.83+.83*swing-.28*tension+tremor+.26*lift+.48*pull-.06*nibble,
       .12,.26-.68*swing-.46*lift+.018*Math.sin(t*2)+tremor)
     const grip=new V(0,-.41,0).applyQuaternion(rod.quaternion)
@@ -384,8 +490,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       hook.addScaledVector(right,.57*Math.sin(elapsed*5.4))
     }
     else if(state==='wait'){
-      const nibble=Math.max(0,1-Math.abs(elapsed+1.25)*5)+Math.max(0,1-Math.abs(elapsed+.47)*6)
-      hook.y-=.142*nibble
+      hook.y-=twitch(elapsed)
       hook.y+=.51*Math.sin(Math.PI*clamp((t-early)*3,0,1))
       if(sitting){hook.y=-.085;remember('찌 위에 갈매기가 앉았다',.15)}
       if(snatch){
@@ -412,6 +517,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       catchFish.position.y-=.38
       catchFish.rotation.set(0,camera.rotation.y,Math.sin(t*15)*.46+.68*(1-rising))
       catchFish.scale.setScalar(.82+.14*rising)
+      if(predator.visible)chase(travel)
     }else if(state==='show'){
       hook.copy(finish)
       catchFish.position.copy(hook)
@@ -478,6 +584,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
   }
   function steal(){
     if(!carrier)return
+    stat('fish_stolen')
     state='stolen'
     start=time
     carrier.add(catchFish)
@@ -506,5 +613,9 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     if(i===4&&state==='show'&&landed.tier>=2&&!viewing&&age<2)return target.set(-9,6,-18)
     return null
   }
-  return {cast,update,actors,perched:()=>state==='wait'&&trick===1&&time-start>1.8&&time-start<3.8,gear:[rod,line,bob],get fighting(){return contest>time},get active(){return active},inspect:()=>state}
+  return {cast,update,actors,
+    rig:(e:Entry)=>{rigged=e;testCatch=true},
+    hurry:()=>{if(state==='wait'||state==='cast')next=time},
+    chase:()=>{testChase=true},
+perched:()=>state==='wait'&&trick===1&&time-start>1.8&&time-start<3.8,gear:[rod,line,bob],get fighting(){return contest>time},get active(){return active},inspect:()=>state}
 }

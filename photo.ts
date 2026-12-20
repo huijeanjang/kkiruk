@@ -1,3 +1,4 @@
+import {count as stat} from './stats'
 import {autoPhoto} from './travel'
 import {vault} from './vault'
 import * as T from 'three'
@@ -116,6 +117,7 @@ export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Perspecti
       if(!blob)return
       const at=Date.now()
       add(blob,at)
+      stat('photo')
       vault.put('album',at,blob).catch(()=>{})
       recent.animate([{transform:'scale(1.4)'},{transform:'rotate(-6deg)'}],{duration:320})
     },'image/jpeg',.96)

@@ -1,3 +1,4 @@
+import {count as stat} from './stats'
 import {vault} from './vault'
 // src: '' (no photo), 'vault' (kept in IndexedDB under `at`), or a data URL where IndexedDB is unavailable.
 type Moment={title:string,at:number,src:string,tier?:'rare'|'normal'|'routine'}
@@ -6,9 +7,9 @@ const today=new Date()
 export const day=Math.floor(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())/86400000)
 export const finds=[
   {name:'빨간 병뚜껑',color:0xe3493d},
-  {name:'한쪽짜리 이어버드',color:0xf3f8fa},
+  {name:'한쪽짜리 이어폰',color:0xf3f8fa},
   {name:'다 먹은 생선 뼈',color:0xffecc3},
-  {name:'감자튀김 한 가닥',color:0xffb524},
+  {name:'감자튀김',color:0xffb524},
   {name:'초록 빨래집게',color:0x48ac71},
   {name:'빨간 선글라스',color:0xe04034},
   {name:'컵라면 뚜껑',color:0xf5cb52},
@@ -95,6 +96,7 @@ export function remember(title:string,delay=.1,tier:Tier='normal',tag=title){
   if(tier==='routine'&&cooling)return
   if(tier!=='rare')data.seen[tag]=now
   const event:Moment={title,at:now,src:'',tier}
+  stat('moment_'+tier)
   data.history.unshift(event)
   while(data.history.length>historyLimit){
     // Evict the oldest entry of the least precious tier present.

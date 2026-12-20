@@ -1,0 +1,114 @@
+// Guided tours: a card that walks through the controls, lighting up the buttons or areas each step
+// talks about. Shown once on first visit and on the first visit to the keepsake box, and on request.
+// A target is a page element, a screen area (for things drawn in 3D), or a list lit as one frame.
+type Target=Element|DOMRect|null|undefined
+type Group=Target|Target[]
+export type Step={title:string,text:string,target?:()=>Group|Group[],icon?:string}
+// Screen areas of 3D things, registered by the game.
+export const areas:Record<string,()=>DOMRect|null>={}
+
+const svg='http://www.w3.org/2000/svg'
+const box=document.createElement('dialog')
+box.id='coach'
+box.innerHTML=`<svg class="shade" aria-hidden="true"><defs><mask id="coachHoles"><rect width="100%" height="100%" fill="white"/><g class="holes"></g></mask></defs>
+  <rect class="dim" width="100%" height="100%" mask="url(#coachHoles)"/><g class="rings"></g></svg>
+<div class="card" role="document">
+  <div class="art" aria-hidden="true"></div><small></small><h3></h3><p></p>
+  <nav><button class="skip">건너뛰기</button><span></span><button class="back">이전</button><button class="next">다음</button></nav>
+</div>`
+document.body.append(box)
+const holes=box.querySelector('.holes')!,rings=box.querySelector('.rings')!
+const card=box.querySelector<HTMLElement>('.card')!
+const art=card.querySelector<HTMLElement>('.art')!,count=card.querySelector('small')!
+const title=card.querySelector('h3')!,text=card.querySelector('p')!
+const skip=card.querySelector<HTMLButtonElement>('.skip')!,back=card.querySelector<HTMLButtonElement>('.back')!,next=card.querySelector<HTMLButtonElement>('.next')!
+
+let steps:Step[]=[],at=0,finish=()=>{}
+export const coaching=()=>box.open
+
+export function seen(key:string){
+  try{return !!localStorage.getItem(key)}catch{return true}
+}
+export function markSeen(key:string){
+  try{localStorage.setItem(key,'1')}catch{}
+}
+
+function rect(t:Target):DOMRect|null{
+  if(!t)return null
+  if(t instanceof DOMRect)return t
+  if((t as HTMLElement).hidden||t.closest('[hidden]'))return null
+  const r=t.getBoundingClientRect()
+  return r.width>0&&r.height>0?r:null
+}
+function area(g:Group):DOMRect|null{
+  const rs=(Array.isArray(g)?g:[g]).map(rect).filter((r):r is DOMRect=>!!r)
+  if(!rs.length)return null
+  const l=Math.min(...rs.map(r=>r.left)),t=Math.min(...rs.map(r=>r.top))
+  return new DOMRect(l,t,Math.max(...rs.map(r=>r.right))-l,Math.max(...rs.map(r=>r.bottom))-t)
+}
+function frame(parent:Element,r:DOMRect,pad:number){
+  const rect=document.createElementNS(svg,'rect')
+  rect.setAttribute('x',String(r.left-pad))
+  rect.setAttribute('y',String(r.top-pad))
+  rect.setAttribute('width',String(r.width+pad*2))
+  rect.setAttribute('height',String(r.height+pad*2))
+  rect.setAttribute('rx',String(Math.min(24,Math.min(r.width,r.height)/2+pad)))
+  parent.append(rect)
+}
+// Redrawn every frame: buttons scroll and the snack in hand moves.
+const groups=()=>{
+  const found=steps[at]?.target?.()
+  // One group, or several: a bare list of targets means one frame each.
+  return Array.isArray(found)?found:[found]
+}
+function place(){
+  if(!box.open)return
+  requestAnimationFrame(place)
+  const targets=groups()
+  holes.replaceChildren()
+  rings.replaceChildren()
+  const shown=targets.map(area).filter((r):r is DOMRect=>!!r)
+  for(const r of shown){frame(holes,r,7);frame(rings,r,7)}
+  const top=shown.some(r=>r.top+r.height/2<innerHeight*.4),bottom=shown.some(r=>r.top+r.height/2>innerHeight*.5)
+  card.classList.toggle('mid',top&&bottom)
+  card.classList.toggle('high',bottom&&!top)
+}
+function show(i:number){
+  at=i
+  const step=steps[i]
+  count.textContent=steps.length>1?(i+1)+' / '+steps.length:''
+  title.textContent=step.title
+  text.textContent=step.text
+  art.innerHTML=step.icon||''
+  art.hidden=!step.icon
+  back.hidden=i===0
+  next.textContent=i===steps.length-1?(steps.length>1?'시작하기':'닫기'):'다음'
+  skip.hidden=i===steps.length-1
+  const first=groups().flat().find((t):t is Element=>t instanceof Element&&!!rect(t))
+  if(first)first.scrollIntoView({block:'nearest'})
+}
+function close(){
+  if(!box.open)return
+  box.close()
+  finish()
+}
+next.onclick=()=>at<steps.length-1?show(at+1):close()
+back.onclick=()=>show(Math.max(0,at-1))
+skip.onclick=close
+box.addEventListener('cancel',e=>{e.preventDefault();close()})
+box.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight')next.click()
+  if(e.key==='ArrowLeft'&&at>0)back.click()
+})
+// Game input must not reach the sea while a tour is open.
+for(const type of ['pointerdown','pointerup','pointermove','click','wheel','touchstart'])box.addEventListener(type,e=>e.stopPropagation())
+
+export function tour(list:Step[],done=()=>{}){
+  if(box.open)return
+  steps=list
+  finish=done
+  box.showModal()
+  show(0)
+  requestAnimationFrame(place)
+  next.focus()
+}

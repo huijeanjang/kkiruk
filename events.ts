@@ -165,18 +165,33 @@ export function encounters(scene:T.Scene){
     })
     let logged=false
     let queue:number[]=[],index=-1,end=0,span=0,sign=1
-    return (t:number)=>{
-      if(t<start)return
+    // The test panel can ask a lane for one scene right away: it starts at once, already
+    // close to the frame, so the model and motion can be checked without waiting.
+    let wanted=-1,last=0
+    const stop=()=>{
+      if(index>=0)models[index].root.visible=false
+      if(index>=0)active=false
+      index=-1
+      start=Math.max(start,last+60)
+    }
+    const play=(t:number)=>{
+      last=t
+      if(t<start&&wanted<0)return
       if(index===-1){
-        if(active||t<available)return
+        if(wanted<0&&(active||t<available))return
+        const cued=wanted>=0
         active=true
         logged=false
         start=t
         if(!queue.length)queue=type==='air'?[0,1,2,4,5]:[0,1,2,3,4,5]
-        index=queue.splice(Math.floor(Math.random()*queue.length),1)[0]
+        index=wanted>=0?wanted:queue.splice(Math.floor(Math.random()*queue.length),1)[0]
+        wanted=-1
         span=2.1*(type==='boat'?21:type==='air'?[10,13,22,5,12,13][index]:[9,10,9,13,11,14][index])
         end=start+span
         sign=Math.random()<.5?-1:1
+        // Scenes that cross the view begin off screen; a cued one skips the empty stretch.
+        const still=type==='air'&&index===1||type==='sea'&&index===2
+        if(cued&&!still){start=t-span*.18;end=start+span}
       }
       const {root:g,parts}=models[index]
       if(t>end){
@@ -258,6 +273,7 @@ export function encounters(scene:T.Scene){
         }else g.position.y=.08*Math.sin(t*3)-(index===3?2*v*v:0)
       }
     }
+    return Object.assign(play,{cue:(k:number)=>{stop();wanted=k},stop,waiting:()=>wanted>=0})
   }
   const lanes=[lane('boat',14+Math.random()*12),lane('air',106+Math.random()*27),lane('sea',64+Math.random()*18)]
   const streak=group(scene)
@@ -274,8 +290,8 @@ export function encounters(scene:T.Scene){
   point.scale.setScalar(.105)
   streak.add(point)
   streak.visible=false
-  let due=-1,started=-10,side=1,altitude=0
-  return (t:number,reserved=false)=>{
+  let due=-1,started=-10,side=1,altitude=0,forced=false
+  const visit=(t:number,reserved=false)=>{
     const {h,w}=conditions(t)
     const dark=(h>=19.5||h<=4.5)&&w==='clear'
     if(!dark)due=-1
@@ -291,7 +307,8 @@ export function encounters(scene:T.Scene){
         return true
       }
     }
-    if(dark&&t>=due&&!active&&!reserved){
+    if(forced||dark&&t>=due&&!active&&!reserved){
+      forced=false
       streak.visible=true
       started=t
       side=Math.random()<.5?1:-1
@@ -304,9 +321,15 @@ export function encounters(scene:T.Scene){
       remember('밤바다 위 별똥별',.83,'rare')
       return true
     }
-    if(!active&&reserved)return false
+    if(!active&&reserved&&!lanes.some(l=>l.waiting()))return false
     lanes.forEach(play=>play(t))
     return active
   }
+  const order={boat:0,air:1,sea:2}
+  return Object.assign(visit,{
+    // Test panel: one scene at a time, so the others step aside.
+    cue:(type:'boat'|'air'|'sea',k:number)=>{lanes.forEach(l=>l.stop());streak.visible=false;lanes[order[type]].cue(k)},
+    meteor:()=>{lanes.forEach(l=>l.stop());forced=true}
+  })
 }
 
