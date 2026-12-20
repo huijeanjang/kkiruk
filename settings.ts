@@ -105,7 +105,7 @@ document.getElementById('feedbackOpen')!.onclick=()=>{
   document.getElementById('settings')!.hidden=true
   feedback.hidden=false
   dialog.scrollTop=0
-  info.textContent=online?'운영자에게만 전달됩니다. 개인 정보는 적지 마세요.':'오프라인에서는 내용을 복사해 직접 전달할 수 있습니다.'
+  info.textContent=online?'':'오프라인에서는 내용을 복사해 직접 전달할 수 있습니다.'
   send.textContent=online?'보내기':'내용 복사'
 }
 send.onclick=async()=>{

@@ -24,3 +24,9 @@ workers-site.txt
 public/fonts/PretendardVariable.woff2
 .DS_Store
 Thumbs.db
+
+# Local-only operations, desktop tools and private project notes
+/cloud/review.mjs
+/cloud/deploy.mjs
+/cloud/font.py
+/mobile-test.mjs

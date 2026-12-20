@@ -58,7 +58,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
   scene.add(line)
   const tip=new V(),origin=new V(),hook=new V(),finish=new V(),drop=new V()
   let state:State='idle',time=0,start=0,next=0,progress=0,spin=0,lastTick=0
-  let viewing=false,lowered=false
+  let viewing=false
   let landed=draw(),dash=false,jump=false,pirate=false,seen=false,active=false
   let carrier:T.Group|undefined,percher:T.Group|undefined
   journal.onclick=()=>{log();showHistory();document.querySelectorAll<HTMLElement>('dialog section').forEach(s=>s.hidden=s.id!=='log');document.querySelector('dialog')!.showModal()}
@@ -110,14 +110,12 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     ui('name').textContent=name+' · 보관 '+book[name].kept
   }
   let trick=0,early=-10,hooked=false,recorded=false,contest=0
-  const shadow=new T.Group(),predator=new T.Group(),spot=new V()
-  for(const g of [shadow,predator]){
-    const body=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshLambertMaterial({color:0x126683}))
-    body.scale.set(.66,.14,.225)
-    g.add(body)
-    box(g,0x15526b,.29,.065,.35,-.59,0,0).rotation.y=.75
-    scene.add(g)
-  }
+  const predator=new T.Group(),spot=new V()
+  const body=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshLambertMaterial({color:0x126683}))
+  body.scale.set(.66,.14,.225)
+  predator.add(body)
+  box(predator,0x15526b,.29,.065,.35,-.59,0,0).rotation.y=.75
+  scene.add(predator)
   predator.scale.setScalar(2.3)
   function cast(x:number,y:number,t:number){
     if(state==='show'&&['chest','present'].includes(landed.entry[1])&&opened<0){
@@ -165,7 +163,6 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     state='cast'
     perfect=stirred=false
     backlash=0
-    lowered=false
     start=t
     early=-10
     progress=contest=0
@@ -256,7 +253,6 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       return
     }
     if(type!=='sock')place(landed.entry)
-    lowered=true
     reset()
   }
   ui('keep').onclick=()=>{
@@ -281,8 +277,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     time=t
     fx.update(dt,on)
     active=on
-    if(!on)lowered=false
-    rod.visible=on&&!viewing&&!lowered
+    rod.visible=on&&!viewing
     journal.hidden=false
     if(!on&&state!=='idle')reset()
     let age=t-start
@@ -290,16 +285,9 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     const pending=state==='cast'||state==='wait'
     const sitting=trick===1&&pending&&age>1.8&&age<3.8
     const snatch=trick===2&&pending&&age>1.6&&age<4.1
-    const showSpot=on&&state==='idle'&&!lowered
+    const showSpot=on&&state==='idle'
     movingSpot(t)
-    shadow.visible=on&&(showSpot||state==='wait'||state==='bite')
-    shadow.position.copy(showSpot?spot:origin)
-    shadow.position.y=.012
-    if(!showSpot)shadow.position.addScaledVector(right,Math.max(.06,-elapsed*.85))
-    shadow.scale.setScalar(showSpot?(spot.z< -15.4?1.74:.88):clamp(landed.length/52,.58,1.5))
-    shadow.rotation.y=showSpot?.48*Math.sin(t*.72):.16
     if(showSpot&&t-lastSplash>1.72){fx.splash(spot,.29);lastSplash=t}
-    shadow.scale.y=.09
     predator.visible=on&&trick===3&&state==='wind'
     if(predator.visible){
       predator.position.copy(origin).lerp(finish,progress*.72)
@@ -496,7 +484,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     if(i===4&&state==='wait'&&age<(trick===1?3.8:4.1)&&(trick===1||trick===2)){
       return target.copy(origin).add(new V(trick===2?Math.sin(age*3)*1.7:0,trick===1?.43:1.8,0))
     }
-    if(i===4&&state==='idle'&&!lowered)return target.copy(spot).add(new V(-.56,1.15,.2))
+    if(i===4&&state==='idle')return target.copy(spot).add(new V(-.56,1.15,.2))
     if(i===4&&state==='show'&&landed.tier>=2&&!viewing&&age<2)return target.set(-9,6,-18)
     return null
   }
