@@ -1,6 +1,6 @@
 // Wordless first-visit hints. A ghost fingertip acts out one gesture the player has not found yet,
 // once, then never again on this device. Trying a gesture yourself retires its hint for good.
-export type Gesture='throw'|'look'|'hand'|'bag'|'tools'|'cast'|'hook'
+export type Gesture='throw'|'look'|'hand'|'bag'|'tools'|'cast'|'hook'|'refill'
 // [x, y] in viewport pixels, plus an optional travel for drags.
 export type Spot={x:number,y:number,dx?:number,dy?:number}
 type Plan={gesture:Gesture,after:number,spot:()=>Spot|null,urgent?:boolean}

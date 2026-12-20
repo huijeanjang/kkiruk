@@ -355,6 +355,8 @@ equipment(k=>{
   cancelHand()
   kind=k
   if(k===3)rodSince=time
+  // Picking food again after a theft is exactly what the refill hint points to.
+  if(!hasBag&&k!==3)done('refill')
   hasBag=hasFood=true
   portion=1
   choose(held,k)
@@ -1907,6 +1909,8 @@ const centre=(el:Element)=>{const r=el.getBoundingClientRect();return {x:r.left+
 const onScreen=(p:T.Vector3)=>{p.project(camera);return p.z<1&&Math.abs(p.x)<.95&&Math.abs(p.y)<.95?{x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2}:null}
 const feeding=()=>kind!==3&&hasFood&&held.visible
 const hints=nudges([
+  // After a gull runs off with the bag, point once at the tool button where a new one waits.
+  {gesture:'refill',after:0,spot:()=>!hasBag&&kind!==3&&time-snatched>6.3?centre(document.getElementById('tools')!):null},
   {gesture:'throw',after:8,spot:()=>feeding()?{x:innerWidth*.5,y:innerHeight*.4}:null},
   {gesture:'look',after:40,spot:()=>({x:innerWidth*.62,y:innerHeight*.5,dx:-innerWidth*.22})},
   {gesture:'hand',after:75,spot:()=>{

@@ -33,6 +33,44 @@ export function draw(){
   const pool=tier===3?pools[3].slice(0,-2):pools[tier],entry=pool[Math.floor(Math.random()*pool.length)]
   return {entry,tier,length:Math.round(entry[3]*(tier<2?.35+.65*Math.random():1))}
 }
+// Bag icons: each catch is drawn once from its own model, lit like the sea, and kept as an image.
+const portraits=new Map<string,string>()
+let studio:{renderer:T.WebGLRenderer,scene:T.Scene,camera:T.OrthographicCamera}|null|undefined
+const lying=['shrimp','eel','cucumber','sword','angler','sun','puff','rod','anchor']
+export function portrait(entry:Entry){
+  const cached=portraits.get(entry[0])
+  if(cached)return cached
+  if(studio===undefined){
+    try{
+      const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
+      renderer.setPixelRatio(1)
+      renderer.setSize(128,128)
+      const scene=new T.Scene()
+      const sun=new T.DirectionalLight(0xfff2da,1.85)
+      sun.position.set(1,2,3)
+      scene.add(sun,new T.HemisphereLight(0xffffff,0xc5e3ff,2.05))
+      studio={renderer,scene,camera:new T.OrthographicCamera(-1,1,1,-1,.1,20)}
+    }catch{studio=null}
+  }
+  if(!studio)return ''
+  const {renderer,scene,camera}=studio
+  const model=specimen(entry)
+  // Fish and long creatures lie sideways, as they do on the rail.
+  if(pools[0].includes(entry)||lying.includes(entry[1]))model.rotation.z=Math.PI/2
+  model.rotation.y=.35
+  scene.add(model)
+  const box=new T.Box3().setFromObject(model),centre=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3())
+  const half=Math.max(size.x,size.y)*.58
+  camera.left=-half;camera.right=half;camera.top=half;camera.bottom=-half
+  camera.position.set(centre.x,centre.y,centre.z+5)
+  camera.lookAt(centre)
+  camera.updateProjectionMatrix()
+  renderer.render(scene,camera)
+  scene.remove(model)
+  const url=renderer.domElement.toDataURL('image/png')
+  portraits.set(entry[0],url)
+  return url
+}
 const navy=0x193048,white=0xfff8de,yellow=0xffbc38
 const geometry=new T.SphereGeometry(1,8,6)
 const paints=new Map<number,T.MeshLambertMaterial>()

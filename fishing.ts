@@ -4,7 +4,7 @@ import * as T from 'three'
 import {box} from './model'
 import {pole,spray} from './fishingFX'
 import {audio} from './sound'
-import {type Entry,draw,pools,specimen,tiers} from './catch'
+import {type Entry,draw,pools,specimen,tiers,portrait} from './catch'
 
 const V=T.Vector3,clamp=T.MathUtils.clamp
 const ui=(name:string)=>document.getElementById(name)!
@@ -20,40 +20,36 @@ function log(){
   let found=0,all=0
   pools.forEach((pool,i)=>{
     const heading=document.createElement('h4'),count=document.createElement('span')
-    const blanks=document.createElement('p')
-    blanks.className='unknown'
-    blanks.setAttribute('aria-label','아직 못 만난 '+tiers[i])
+    const grid=document.createElement('div')
+    grid.className='slots'
     heading.textContent=tiers[i]
     heading.append(count)
-    list.append(heading)
+    list.append(heading,grid)
     let mine=0
-    pool.forEach(([name])=>{
-      const row=book[name]
+    // Slots keep the pool order, so every catch always lands in the same place.
+    pool.forEach(entry=>{
+      const name=entry[0],row=book[name]
       if(!row){
-        // Undiscovered slots keep their place but give nothing away.
-        blanks.append(Object.assign(document.createElement('i'),{textContent:'?'}))
+        grid.append(Object.assign(document.createElement('i'),{textContent:'?'}))
         return
       }
       mine++
-      const entry=document.createElement('div'),info=document.createElement('small')
-      entry.textContent=name
-      info.textContent=row.count+'회 · 최대 '+row.best+'cm · 보관 '+row.kept
-      entry.append(info)
-      if(row.kept){
-        const inspect=document.createElement('button')
-        inspect.textContent='보기'
-        inspect.dataset.name=name
-        entry.prepend(inspect)
-      }
-      list.append(entry)
+      const slot=document.createElement('button'),icon=new Image()
+      slot.dataset.name=name
+      slot.setAttribute('aria-label',name)
+      slot.title=name
+      icon.alt=''
+      icon.src=portrait(entry)
+      slot.append(icon)
+      if(row.kept)slot.append(Object.assign(document.createElement('b'),{textContent:String(row.kept)}))
+      grid.append(slot)
     })
-    if(blanks.childElementCount)list.append(blanks)
     count.textContent=mine+' / '+pool.length
     found+=mine
     all+=pool.length
   })
   ui('bagCount').textContent=found+' / '+all
-  ui('total').textContent=found?'기억에 남은 수확':'첫 수확을 기다리는 중'
+  ui('total').textContent=''
 }
 export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:string)=>void,place:(e:Entry)=>false|void,equip:()=>void,prize:(index:number)=>T.Group){
   log()
@@ -109,12 +105,13 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     catchFish.scale.setScalar(1)
   }
   ui('entries').onclick=e=>{
-    const name=(e.target as HTMLElement).dataset.name
-    if(!name||!book[name]?.kept)return
+    const name=(e.target as HTMLElement).closest<HTMLElement>('[data-name]')?.dataset.name
+    if(!name||!book[name])return
     if(state!=='idle'){ui('total').textContent='낚시를 마친 뒤 꺼낼 수 있어요';return}
     const tier=pools.findIndex(pool=>pool.some(row=>row[0]===name))
     const entry=pools[tier].find(row=>row[0]===name)!
-    landed={entry,tier,length:book[name].best}
+    const {best,kept}=book[name]
+    landed={entry,tier,length:best}
     equip()
     document.querySelector('dialog')!.close()
     reset()
@@ -124,9 +121,11 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     catchFish.clear()
     catchFish.add(specimen(entry))
     ui('keep').hidden=true
-    ui('release').textContent='다시 넣기'
+    // Anything caught once can be looked at; only kept ones can be put to use.
+    ui('use').hidden=!kept
+    ui('release').textContent=kept?'다시 넣기':'닫기'
     label(entry[1])
-    ui('name').textContent=name+' · 보관 '+book[name].kept
+    ui('name').textContent=name+(tier<2?' · 최대 '+best+'cm':'')+' · 보관 '+kept
   }
   let trick=0,early=-10,hooked=false,recorded=false,contest=0
   const predator=new T.Group(),spot=new V()
