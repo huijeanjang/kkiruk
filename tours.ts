@@ -25,24 +25,11 @@ export const showIntro=()=>tour(intro,()=>markSeen('sea-intro'))
 export const showKeepsakes=()=>tour(keepsakes,()=>markSeen('sea-intro-box'))
 export const showLetters=()=>tour(letters)
 
-// X's in-app browser lays its post sheet over the lower part of the page, hiding the bag and
-// the snack in hand. The page cannot tell how much is covered, so suggest another browser.
-const inX=/Twitter/i.test(navigator.userAgent)
-const elsewhere:Step[]=[{
-  title:'다른 브라우저 권장',top:true,
-  text:'X 앱 안에서는 화면 아래가 가려진다.\n다른 브라우저에서 여는 것을 권장한다.'
-}]
 function intro1st(){
   if(!seen('sea-intro')&&!document.querySelector<HTMLDialogElement>('dialog')!.open)showIntro()
 }
 // First visit: let the sea appear before the tour starts.
-setTimeout(()=>{
-  let told=false
-  try{told=!!sessionStorage.getItem('sea-x')}catch{}
-  if(!inX||told)return intro1st()
-  try{sessionStorage.setItem('sea-x','1')}catch{}
-  tour(elsewhere,intro1st)
-},1400)
+setTimeout(intro1st,1400)
 document.getElementById('journal')!.addEventListener('click',()=>{
   if(!seen('sea-intro-box'))setTimeout(showKeepsakes,260)
 })
