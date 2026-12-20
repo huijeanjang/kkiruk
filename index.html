@@ -1,252 +1,1425 @@
 <!doctype html>
 <html lang="ko">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>끼끼룩</title>
-<style>
-body{margin:0;overflow:hidden;background:#99dcff;color:#123e60;font:700 16px "Malgun Gothic",sans-serif;user-select:none;touch-action:none}
-canvas{display:block;cursor:crosshair}
-header{position:fixed;top:max(22px,env(safe-area-inset-top));right:5%;display:flex;align-items:center;gap:10px;pointer-events:none}
-button,aside{border:0;border-radius:40px;background:#fffffff0;color:inherit;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #16496824}
-button{width:44px;height:44px;pointer-events:auto;cursor:pointer}
-button:hover{background:white;transform:translateY(-2px)}
-svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-aside{position:fixed;bottom:18%;left:50%;transform:translateX(-50%);padding:13px 21px;white-space:nowrap;gap:9px;pointer-events:none;transition:opacity .35s;font-size:13px;letter-spacing:-.04em}
-aside svg{color:#ec751c}
-html,body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#bag{position:fixed;left:max(4%,env(safe-area-inset-left));bottom:calc(env(safe-area-inset-bottom) - 12px);width:clamp(78px,14vh,136px);height:auto;background:none;box-shadow:none;padding:0;transform:rotate(-10deg);touch-action:none}
-#bag svg{width:100%;height:auto;overflow:visible;stroke:none;filter:drop-shadow(0 4px 0 #07345733)}
-aside{top:max(13%,calc(env(safe-area-inset-top) + 53px));bottom:auto;font-size:clamp(11px,3.4vw,14px);padding:11px 15px}
-@media(max-height:480px){#bag{width:68px}header{top:8px}aside{top:7%}}
-header{gap:7px}
-header button{background:#103753aa;color:white;box-shadow:none;border:1px solid #ffffff48}
-header button:hover{background:#143f5a}
-#gear{margin-right:env(safe-area-inset-right)}
-#tools{position:fixed;bottom:max(17px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:auto;padding:0 14px;gap:6px;font:700 14px sans-serif}
-#tools svg{width:14px}
-dialog{color:#17425b;background:#fffdf4;border:none;border-radius:24px;width:min(340px,82vw);max-height:78dvh;overflow:auto;padding:20px;box-shadow:0 16px 60px #06294440;touch-action:pan-y}
-dialog::backdrop{background:#13354c55}
-dialog *{touch-action:pan-y}
-dialog h2{margin:5px 0 20px;font-size:21px;letter-spacing:-1px}
-dialog button{border-radius:14px;font:700 15px sans-serif;background:#e7f2f1;box-shadow:none}
-dialog button:hover{background:#cfe9e6}
-#close{float:right;width:36px;height:36px;font-size:22px}
-dialog label,dialog p,dialog a{font:600 13px/1.65 sans-serif;color:#456779}
-select{display:block;box-sizing:border-box;width:100%;color:#134760;border:1px solid #c3ddda;background:#eff8f5;border-radius:12px;padding:10px;font:700 16px sans-serif;margin:4px 0 13px}
-#items{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#items button{width:100%;height:64px}
-#items button[aria-pressed=true]{background:#126d77;color:white}
-dl{margin:0;font-size:14px}dt{margin-top:14px;color:#087b82}dd{margin:4px 0;font-weight:500;line-height:1.55}
-aside{opacity:0}
-#bag svg{display:none}
-#bag:not([data-kind]) svg:first-child,#bag[data-kind="0"] svg:first-child,#bag[data-kind="1"] svg:nth-child(2),#bag[data-kind="2"] svg:nth-child(3){display:block}
-#bag.clipped:before{content:"";position:absolute;z-index:1;top:12%;right:6%;background:linear-gradient(#61c186 38%,#206f54 38% 58%,#4da264 58%);width:42%;height:11%;border-radius:3px;transform:rotate(-38deg);box-shadow:0 3px 2px #083c3644}
-#bag.clipped:after{content:"";position:absolute;z-index:2;right:24%;top:14%;width:7px;height:7px;background:#dbe3df;border:2px solid #36536a;border-radius:50%}
-[hidden]{display:none!important}
-header{left:max(5%,env(safe-area-inset-left))}
-#recent{margin-right:auto;padding:3px;background:#fff;border-radius:10px;transform:rotate(-6deg);width:36px;height:43px}
-#recent img{width:100%;height:100%;border-radius:7px;object-fit:cover}
-#photo{margin-right:auto}
-#photo:has(+ #recent:not([hidden])){margin-right:0}
-#frame{display:block;max-width:100%;max-height:46dvh;margin:auto;border-radius:10px;user-select:auto;-webkit-touch-callout:default}
-#album nav{display:flex;gap:8px;margin-top:12px}
-#album nav>*{flex:1;min-height:44px;background:#126d77;border-radius:12px;color:white;text-decoration:none;display:flex;align-items:center;justify-content:center;font-size:14px}
-#strip{overflow:auto;display:flex;gap:7px;margin:12px 0;touch-action:pan-x}
-#strip button{flex:none;border-radius:8px;overflow:hidden;padding:0;touch-action:pan-x}
-#strip img{width:100%;height:100%;object-fit:cover;touch-action:pan-x}
-#strip [aria-pressed=true]{border:3px solid #ffac43}
-#album p{margin:6px 0 0}
-@media(max-height:500px){#frame{max-height:30vh}#album h2{margin-bottom:6px}}
-#guide dl{display:grid;grid-template-columns:auto 1fr;gap:16px;font-size:13px}#guide dt,#guide dd{margin:0}
-#journal,#crank,#haul{position:fixed;bottom:max(17px,env(safe-area-inset-bottom))}
-#journal{left:5%;width:auto;padding:0 15px;font-weight:bold}
-#haul{left:50%;transform:translateX(-50%);bottom:18%;background:#113951e8;color:white;border-radius:18px;padding:12px 18px;font-size:14px;text-align:center;white-space:nowrap}
-#haul{bottom:calc(max(17px,env(safe-area-inset-bottom)) + 56px)}
-#haul button{color:#123e60;display:inline-flex;width:auto;height:40px;margin:9px 4px 0;padding:0 16px;font-weight:bold}
-#haul button:last-child{background:#ffcf71}
-#entries div{padding:10px 0;border-top:1px solid #d6e3de;font-size:14px}
-#entries small{display:block;font-weight:500;margin-top:4px;color:#4a6a77}
-#log{max-height:62dvh}
-@media(max-height:480px){#haul{left:5%;transform:none;bottom:26%}#crank{bottom:4%}}
-#shoo{position:fixed;left:5%;bottom:calc(18% + env(safe-area-inset-bottom));background:#103753aa;color:white;box-shadow:none}
-#view{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 5px #112d36,inset 0 0 80px #0b212a70;color:white}
-#view>*{pointer-events:auto}
-#view:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 33.2%,#fff5 33.3%,transparent 33.5%,transparent 66.5%,#fff5 66.6%,transparent 66.8%),linear-gradient(transparent 33.2%,#fff5 33.3%,transparent 33.5%,transparent 66.5%,#fff5 66.6%,transparent 66.8%)}
-#view:after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border:1px solid #fff9;border-radius:8px}
-#view footer{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:#113042bb;padding:8px 16px;border-radius:44px}
-#view button{background:transparent;box-shadow:none;color:white;min-width:55px;font-weight:bold}
-#view #snap{width:58px;height:58px;background:white;border:4px solid #213a49;outline:2px solid white}
-#view #leave{position:absolute;top:max(18px,env(safe-area-inset-top));right:16px;background:#113042bb}
-#view input{position:absolute;width:min(60vw,260px);bottom:calc(111px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);accent-color:#ffba3a}
-#view output{position:absolute;top:max(24px,env(safe-area-inset-top));left:20px;font:700 14px monospace;text-shadow:0 1px 3px #102e40}
-body.finder :is(#bag,#tools,#journal,#shoo,#crank,#haul,aside,header button:not(#recent)){display:none}
-body.finder header{top:max(64px,calc(env(safe-area-inset-top) + 40px));z-index:2}
-#guide dl{gap:10px}
-@media(max-height:500px){#shoo{bottom:25%}}
-#entries button{float:right;width:53px;height:36px;font-size:13px}
-@media(max-height:500px){
-#view footer{bottom:7px;padding:5px 8px;gap:4px}
-#view #snap{width:46px;height:46px;min-width:46px}
-#view input{left:25%;width:25%;bottom:22px}
-}
-@media(max-width:350px){#guide dl{font-size:12px}#tools{font-size:12px;padding:0 10px}}
-#journal{left:auto;right:5%;bottom:calc(19% + env(safe-area-inset-bottom));height:36px;padding:0 11px;background:#103753ba;color:white;font-size:12px;box-shadow:none}
-#journal.fresh:after{content:'';position:absolute;right:0;top:0;width:9px;height:9px;border-radius:50%;background:#ffb333;border:2px solid white}
-body.angling #journal{bottom:max(17px,env(safe-area-inset-bottom))}
-#log summary{cursor:pointer;padding:14px;background:#e6eeeb;border-radius:12px;margin-top:12px}
-#memories{display:grid;grid-template-columns:1fr 1fr;gap:9px;color:#496b78;font-size:13px}
-#memories article{background:white;padding:6px;box-shadow:0 2px 5px #28485112;border:1px solid #e9e5d7}
-#memories article div{padding:5px 2px;color:#213f53;word-break:keep-all}
-#memories article:first-child{grid-column:1/-1}
-#memories img{width:100%;max-height:175px;object-fit:cover;display:block}
-#memories small{display:block;color:#718891;margin-top:4px;font-weight:500}
-#haul{padding:10px}
-#haul button{margin:8px 2px 0;padding:0 10px}
-#storage{color:#9b4523}
-@media(max-height:480px){#journal{bottom:28%}#haul{left:22%}}
-#bag.empty svg g{visibility:hidden}
-#bag.empty svg{transform:scale(.82,.53) translateY(25%) skew(9deg)}
-#bag.empty:after{content:'빈 봉지';position:absolute;font-size:11px;font-weight:700;color:#793c27;top:53%}
-#pearl{position:fixed;z-index:1;transform:translate(-50%,-50%);width:56px;height:56px;box-shadow:none;background:transparent}
-#pearl span{position:absolute;bottom:95%;padding:5px 10px;white-space:nowrap;border-radius:14px;color:#244454;background:#fff9e9;font-weight:700;font-size:12px;box-shadow:0 2px 6px #08466129}
-#pearl span:after{content:"";position:absolute;top:100%;left:calc(50% - 5px);border:5px solid transparent;border-top-color:#fff9e9}
-#pearl:after{content:"✦";color:white;font-size:20px;text-shadow:0 0 6px #fba61c;position:absolute;top:0;right:0;animation:glow 1.3s infinite alternate}
-@keyframes glow{from{opacity:.32;transform:scale(.54)}to{transform:scale(1.15)}}
-body.finder #pearl,#pearl[hidden]{display:none}
-#pearls{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
-#pearls button{width:auto;height:38px;gap:7px;background:#deefed;color:#164d56;border-radius:11px;font-size:12px;padding:0 10px}
-#pearls button:before{content:"";width:10px;height:10px;border-radius:3px;background:var(--ink);border:1px solid #0001}
-#pearls button:after{content:"›";font-size:17px}
-#findTitle{font-size:13px;margin:16px 0 8px;color:#46717b}
-#pearls span{display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:20px;background:#f1eee3;font-size:12px}
-#pearls span:not(.find):before{content:"";width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 30% 28%,white 6%,var(--tint) 48%,#0003);box-shadow:inset -2px -1px 3px #37466043}
-dialog:has(:is(#picker,#log,#post,#memory):not([hidden])){box-sizing:border-box;width:min(378px,92vw);max-height:min(82dvh,calc(var(--vh) - 32px));border-radius:16px;padding:21px;background:#fffbef;box-shadow:none}
-dialog:has(:is(#picker,#log,#post,#memory):not([hidden])) #close{position:sticky;top:0;z-index:3;background:#fffbef;color:#44616b}
-#tools{gap:7px;padding:0 13px;border-radius:24px;background:#fffbef;box-shadow:none}
-#tools svg.pack,#items .pack{width:25px;height:25px;stroke:none}
-#tools svg:last-child{color:#906446}
-#items{gap:9px}
-#items button{background:#f6f0df;border:2px solid transparent;border-radius:11px;flex-direction:column;gap:8px;height:clamp(92px,15vh,116px);font-size:14px}
-#items .pack{height:48px;width:48px}
-#items button[aria-pressed=true]{color:#883e20;background:#ffecd0;border-color:#d8794f}
-#log{max-height:none}
-:is(#picker,#log,#post,#memory) h2{font-size:21px;margin:0 0 16px;line-height:36px;letter-spacing:-.9px;color:#814729}
-#findTitle{display:flex;align-items:center;justify-content:space-between;font-size:14px;margin:0 0 5px}
-#discard{width:auto;padding:0 2px;background:none;color:#995338;font-size:12px}
-#log summary{background:none;border-radius:0;border-block:1px solid #dedacc;padding:14px 0;font-size:14px;margin:12px 0}
-#pearls button{background:#f3eedf;border-radius:8px;height:41px}
-#pearls button:before{border-radius:50%}
-#pearls button:after{content:none}
-#memories{display:block;font-size:14px}
-#memories article{display:flex;align-items:center;gap:12px;background:none;box-shadow:none;border:0;border-bottom:1px solid #e8e2d3;padding:10px 0}
-#memories button{flex:none;width:28%;height:auto;aspect-ratio:1.25;background:none;padding:0;overflow:hidden;border-radius:7px}
-#memories img{height:100%}
-#memories small{font-size:11px}
-#memory img{display:block;max-height:53dvh;max-width:100%;margin:auto;object-fit:contain}
-#memory nav{display:flex;gap:8px}
-#memory nav>*{flex:1;display:flex;align-items:center;justify-content:center;font-size:14px;border-radius:10px}
-#memory a{background:#1b5462;color:white;text-decoration:none}
-#feedbackOpen,#feedback button{width:100%;font-size:14px}
-#feedback textarea{box-sizing:border-box;width:100%;resize:vertical;padding:12px;font:16px/1.5 sans-serif;border:1px solid #c9d4ce;border-radius:9px;user-select:text;touch-action:auto}
-#post canvas{background:#fffef7;box-shadow:0 0 0 1px #d5ceb9;width:min(100%,46dvh);aspect-ratio:1;margin:auto;touch-action:none}
-#post nav{display:flex;align-items:center;justify-content:space-between;margin-top:13px;gap:5px}
-#post button,#mailbox{height:44px;width:auto;padding:0 12px;font-size:13px;border-radius:4px;background:#e9e1cc}
-#post button.primary,#mailbox{background:#1b5462;color:white}
-#post p{margin:10px 0}
-#mailbox{width:100%;margin:9px 0}
-@font-face{font-family:Pretendard;src:url('/fonts/GullUI.woff2') format('woff2');font-weight:100 900;font-display:swap}
-body,button,select,textarea,dialog :is(button,label,p,a),#feedback textarea,#tools,#journal,#guide dl,#memories{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-body{font-weight:600;letter-spacing:-.018em}
-dialog :is(label,p),#memories article{font-weight:500;line-height:1.5}
-dialog h2,#tools,#journal{font-weight:700;letter-spacing:-.03em}
-#stocking{position:fixed;transform:translate(-50%,-50%);width:60px;height:66px;background:none;box-shadow:none;z-index:1}
-#stocking:after{content:"✦";color:#fff8c7;position:absolute;top:0;right:2px;font-size:21px;text-shadow:0 0 5px #d29227;animation:glow 1s infinite alternate}
-body.finder #stocking{display:none}
-#paper{position:relative;width:fit-content;max-width:100%;margin:auto}
-#paper.stamped:has(canvas:not([hidden])):after{content:"";position:absolute;right:2%;top:2%;width:16%;aspect-ratio:1;pointer-events:none;background:var(--stamp) center/contain no-repeat}
-html{overflow:hidden}
-body{position:fixed;inset:0 auto auto 0;width:var(--vw,100vw);height:var(--vh,100dvh);transform:translate(var(--vx,0px),var(--vy,0px));overflow:hidden;text-size-adjust:100%;-webkit-text-size-adjust:100%}
-body>canvas{width:100%;height:100%}
-body>dialog[open]{position:fixed;inset:var(--vy) auto auto var(--vx);margin:0;transform:translate(calc(var(--vw)*.5 - 50%),calc(var(--vh)*.5 - 50%));box-sizing:border-box;max-width:calc(var(--vw) - 24px);max-height:calc(var(--vh) - 32px)}
-#journal,#view #leave{right:max(5%,env(safe-area-inset-right))}
-#bag{width:clamp(66px, min(calc(var(--vh)*.14),calc(var(--vw)*.28)),136px)}
-#view footer{gap:clamp(4px,calc(var(--vw)*.035),14px);padding-inline:10px}
-aside,#haul{max-width:calc(var(--vw) - 20px);white-space:normal;box-sizing:border-box}
-</style>
-<button id="shoo" aria-label="갈매기 쫓기"><svg viewBox="0 0 24 24"><path d="M2 9h13a3 3 0 1 0-3-3M3 13h16a2 2 0 1 1-2 2M5 17h5a2 2 0 1 1-2 2"/></svg></button>
-<div id="view" hidden><output></output><button id="leave">닫기</button><input id="zoom" aria-label="줌" type="range" value="1.3" min="1" max="4" step=".1"><footer><button id="filter">원본</button><button id="snap" aria-label="셔터"></button><button id="roll">0°</button></footer></div>
-<header>
-<button id="photo" aria-label="사진 찍기"><svg viewBox="0 0 24 24"><path d="M2 8q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v11q0 2-2 2H4q-2 0-2-2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
-<button id="recent" hidden aria-label="사진첩"><img alt=""></button>
-<button id="help" aria-label="놀이 안내"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4q-3 1-3 4M12 20v.2"/></svg></button>
-<button id="sound" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
-<button id="gear" aria-label="바다 설정"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></header>
-<button id="tools"><span>새우깡</span><svg viewBox="0 0 16 16"><path d="m3 10 5-5 5 5"/></svg></button>
-<dialog><button id="close" aria-label="닫기">×</button>
-<section id="album"><h2>바다 사진첩</h2><img id="frame" alt="촬영한 사진"><nav><a id="save">사진 저장</a><button id="share">공유</button></nav><div id="strip"></div><p>최근 12장만 잠시 보관해요. 새로고침 전에 마음에 드는 사진을 저장하세요.</p></section>
-<section id="guide"><h2>조작</h2><dl>
-<dt>탭</dt><dd>아래는 가까이, 위는 멀리</dd>
-<dt>길게 누르기</dt><dd>먹이 내밀기</dd>
-<dt>드래그</dt><dd>둘러보기</dd>
-<dt>먹이 끌기</dt><dd>흔들기 · 난간에 놓기</dd><dt>바람 버튼</dt><dd>갈매기 흩기</dd><dt>낚시</dt><dd>찌가 잠기면 탭 · 기다리면 새 차례</dd></dl></section>
-<section id="log"><h2>여행 기록</h2><small id="storage" hidden>이 브라우저에서는 기록을 저장할 수 없어요.</small><h3 id="findTitle" hidden>갈매기 소품함<button id="discard">모두 버리기</button></h3><div id="pearls"></div><button id="mailbox" hidden>그림 편지</button><details><summary>낚시 가방</summary><p id="total"></p><div id="entries"></div></details><div id="memories"></div></section>
-<section id="memory" hidden><h2>여행 사진</h2><img alt=""><p></p><nav><button>기록으로</button><a>사진 저장</a></nav></section>
-<section id="feedback" hidden><h2>개선·버그 제보</h2><textarea rows="6" maxlength="800" placeholder="불편했던 점이나 제안을 적어 주세요." aria-label="제보 내용"></textarea><p role="status"></p><button></button></section>
-<section id="settings"><h2>오늘의 바다</h2>
-<label>테마<select id="theme"><option value="normal">기본</option><option value="christmas">크리스마스</option></select></label>
-<label>시간<select id="hour"><option value="cycle">낮과 노을 순환</option><option value="now">기기 현재 시각</option><option value="random" selected>무작위</option><option value="6">새벽</option><option value="12">한낮</option><option value="18">노을</option><option value="0">한밤</option></select></label>
-<label>날씨<select id="weather"><option value="clear">맑음</option><option value="cloud">흐림</option><option value="rain">비</option><option value="fog">안개</option><option value="snow">눈</option><option value="random" selected>무작위</option><option value="live">실제 날씨</option></select></label>
-<div id="live" hidden>
-<p>반올림한 현재 위치를 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>에 보내요.</p><p id="status" role="status"></p></div>
-<p>무작위는 1분마다 바뀝니다.</p><button id="feedbackOpen">개선·버그 제보하기</button></section>
-<section id="picker"><h2>도구 선택</h2><div id="items"><button>새우깡</button><button>식빵</button><button>멸치</button><button>낚싯대</button></div></section>
-<section id="post" hidden><h2>그림 편지</h2><p id="postNote"></p>
-<div id="paper"></div><nav id="actions"></nav></section>
-</dialog>
-<button id="bag" aria-label="과자 봉지. 누르면 흔들기, 위로 밀면 쏟기">
-<svg viewBox="0 0 120 146" aria-hidden="true">
-<path fill="#a53723" d="M5 20 113 17 104 49 9 48Z"/>
-<g stroke="#ffa32b" stroke-width="12"><path d="M32 36 20 9M50 40 49 6M67 34 79 9M82 38 100 12"/></g>
-<path fill="#f34e33" d="M4 21 27 26 56 23 82 28 116 18 110 62 118 141 3 141 11 65Z"/>
-<path fill="#ff7950" d="M4 21 27 26 18 60 19 117 3 141 11 65Z"/>
-<path fill="#be3026" d="M116 18 110 62 118 141 103 128 99 46Z"/>
-<path fill="#fff2ca" d="M8 42 109 36 110 106 6 116Z"/>
-<path fill="#ffce39" d="M7 108 110 98 111 108 6 118Z"/>
-<g transform="rotate(-8 60 70)">
-<path fill="#f04c29" d="M26 68Q46 38 77 54Q101 70 71 88L78 98 58 93 59 81Q83 68 63 65L39 75Z"/>
-<path stroke="#fff4d7" stroke-width="3" d="M59 51 57 66M74 53 67 66M87 69 74 70"/>
-<circle cx="44" cy="62" r="3.5" fill="#27364b"/>
-<path stroke="#ef532c" stroke-width="3" d="M41 55Q10 41 21 70M32 61 20 56"/>
-</g></svg>
-<svg viewBox="0 0 120 146" aria-hidden="true">
-<defs><pattern id="gingham" width="18" height="18" patternUnits="userSpaceOnUse"><path fill="#fff5d3" d="M0 0H18V18H0Z"/><path fill="#ce6044" fill-opacity=".57" d="M0 0H9V18H0Z"/><path fill="#c43e2e" fill-opacity=".57" d="M0 0H18V9H0Z"/></pattern></defs>
-<path fill="#bd7445" d="M12 43 95 23 114 48 83 95 8 80Z"/>
-<g stroke-linejoin="round">
-<path fill="#ffdb91" stroke="#b56123" stroke-width="6" d="M31 65V27C12 4 54 -5 64 10 83 -3 113 13 98 29L99 68Z"/>
-<path fill="#fff1bb" stroke="#dd8c3e" stroke-width="6" d="M17 81V38C0 13 41 4 54 19 72 3 110 20 91 41L93 81Z"/>
-<path fill="#e8b86b" d="M36 32h4v4h-4zm19 10h4v3h-4zm19-15h3v4h-3z"/>
-</g>
-<path fill="url(#gingham)" d="M8 42 38 51 70 47 111 36 114 127 101 142 13 142 5 130Z"/>
-<path fill="#783321" opacity=".31" d="M111 36 114 127 101 142 95 51Z"/>
-<path fill="#fff9e3" d="M8 56 32 60 103 52 106 116 8 122Z"/>
-<path fill="#924826" d="M8 60 103 54 103 57 8 64ZM9 114 105 109 105 112 9 117Z"/>
-<g fill="none" stroke="#b56b28" stroke-width="3.5" stroke-linecap="round" transform="rotate(8 55 88)"><path d="M35 88Q32 78 44 77L65 72Q80 71 82 82V94L55 102 35 99ZM35 87Q43 75 55 87V101M55 87 82 81M54 76 59 82M66 74 71 79"/></g>
-</svg>
-<svg viewBox="0 0 120 146" aria-hidden="true">
-<path fill="#123350" d="M7 27 20 15 97 11 114 23 98 44 14 48Z"/>
-<g fill="#dae6ed" stroke="#5c809a" stroke-width="2" stroke-linejoin="round">
-<path d="M24 37 30 18 20 7 32 11 41 3 37 18 40 39ZM48 35 51 16 45 4 56 10 67 5 60 19 63 34ZM74 36 83 20 82 3 90 12 104 9 93 23 89 40Z"/>
-</g>
-<path fill="#164667" d="M5 24Q56 33 114 21L108 52 115 131 106 141 11 141 5 131 11 51Z"/>
-<path fill="#52cacc" d="M6 29Q57 38 113 26L112 33Q63 43 8 36ZM9 40Q54 47 111 37L111 40Q55 50 9 43Z"/>
-<path fill="#a5e6e1" d="M12 59Q34 45 58 54T109 51L111 107Q77 99 59 108T9 111Z"/>
-<path fill="#0c7586" d="M11 91Q32 80 53 95T110 87L111 110 9 115Z"/>
-<g transform="rotate(-12 60 80)"><path fill="#fff7d4" d="M20 76Q40 48 82 76L99 63 94 80 97 94 81 83Q44 106 20 76Z"/><path fill="#2c638a" d="M20 76Q40 48 82 76Q45 68 20 76Z"/><circle fill="#15354c" cx="34" cy="78" r="4"/><path fill="#5896ad" d="M46 74 48 85 44 91 52 85Z"/></g>
-<path stroke="#74d9d9" fill="none" stroke-width="3" d="M11 112Q23 105 33 112T54 112T75 112T96 112L110 109M12 121Q23 114 33 121T54 121T75 121T96 121L109 118"/>
-<path fill="#fff" opacity=".21" d="M7 44 18 46 22 133 8 130Z"/>
-</svg></button>
-<button id="stocking" hidden aria-label="양말 속 선물 꺼내기"></button><button id="pearl" hidden><span></span></button>
-<button id="journal" aria-label="여행 기록">여행 기록</button>
-<div id="haul" hidden><div id="name"></div><button id="release">놓아주기</button><button id="use">사용</button><button id="keep">챙기기</button></div>
-<aside></aside>
-<script type="module" src="/main.ts"></script></html>
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>끼룩</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #99dcff;
+      color: #123e60;
+      font:
+        700 16px "Malgun Gothic",
+        sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      cursor: crosshair;
+    }
+    header {
+      position: fixed;
+      top: max(22px, env(safe-area-inset-top));
+      right: 5%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    button,
+    aside {
+      border: 0;
+      border-radius: 40px;
+      background: #fffffff0;
+      color: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 #16496824;
+    }
+    button {
+      width: 44px;
+      height: 44px;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    button:hover {
+      background: white;
+      transform: translateY(-2px);
+    }
+    svg {
+      width: 23px;
+      height: 23px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    aside {
+      position: fixed;
+      bottom: 18%;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 13px 21px;
+      white-space: nowrap;
+      gap: 9px;
+      pointer-events: none;
+      transition: opacity 0.35s;
+      font-size: 13px;
+      letter-spacing: -0.04em;
+    }
+    aside svg {
+      color: #ec751c;
+    }
+    html,
+    body {
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #bag {
+      position: fixed;
+      left: max(4%, env(safe-area-inset-left));
+      bottom: calc(env(safe-area-inset-bottom) - 12px);
+      width: clamp(78px, 14vh, 136px);
+      height: auto;
+      background: none;
+      box-shadow: none;
+      padding: 0;
+      transform: rotate(-10deg);
+      touch-action: none;
+    }
+    #bag svg {
+      width: 100%;
+      height: auto;
+      overflow: visible;
+      stroke: none;
+      filter: drop-shadow(0 4px 0 #07345733);
+    }
+    aside {
+      top: max(13%, calc(env(safe-area-inset-top) + 53px));
+      bottom: auto;
+      font-size: clamp(11px, 3.4vw, 14px);
+      padding: 11px 15px;
+    }
+    @media (max-height: 480px) {
+      #bag {
+        width: 68px;
+      }
+      header {
+        top: 8px;
+      }
+      aside {
+        top: 7%;
+      }
+    }
+    header {
+      gap: 7px;
+    }
+    header button {
+      background: #103753aa;
+      color: white;
+      box-shadow: none;
+      border: 1px solid #ffffff48;
+    }
+    header button:hover {
+      background: #143f5a;
+    }
+    #gear {
+      margin-right: env(safe-area-inset-right);
+    }
+    #tools {
+      position: fixed;
+      bottom: max(17px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: auto;
+      padding: 0 14px;
+      gap: 6px;
+      font: 700 14px sans-serif;
+    }
+    #tools svg {
+      width: 14px;
+    }
+    dialog {
+      color: #17425b;
+      background: #fffdf4;
+      border: none;
+      border-radius: 24px;
+      width: min(340px, 82vw);
+      max-height: 78dvh;
+      overflow: auto;
+      padding: 20px;
+      box-shadow: 0 16px 60px #06294440;
+      touch-action: pan-y;
+    }
+    dialog::backdrop {
+      background: #13354c55;
+    }
+    dialog * {
+      touch-action: pan-y;
+    }
+    dialog h2 {
+      margin: 5px 0 20px;
+      font-size: 21px;
+      letter-spacing: -1px;
+    }
+    dialog button {
+      border-radius: 14px;
+      font: 700 15px sans-serif;
+      background: #e7f2f1;
+      box-shadow: none;
+    }
+    dialog button:hover {
+      background: #cfe9e6;
+    }
+    #close {
+      float: right;
+      width: 36px;
+      height: 36px;
+      font-size: 22px;
+    }
+    dialog label,
+    dialog p,
+    dialog a {
+      font: 600 13px/1.65 sans-serif;
+      color: #456779;
+    }
+    select {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      color: #134760;
+      border: 1px solid #c3ddda;
+      background: #eff8f5;
+      border-radius: 12px;
+      padding: 10px;
+      font: 700 16px sans-serif;
+      margin: 4px 0 13px;
+    }
+    #items {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    #items button {
+      width: 100%;
+      height: 64px;
+    }
+    #items button[aria-pressed="true"] {
+      background: #126d77;
+      color: white;
+    }
+    dl {
+      margin: 0;
+      font-size: 14px;
+    }
+    dt {
+      margin-top: 14px;
+      color: #087b82;
+    }
+    dd {
+      margin: 4px 0;
+      font-weight: 500;
+      line-height: 1.55;
+    }
+    aside {
+      opacity: 0;
+    }
+    #bag svg {
+      display: none;
+    }
+    #bag:not([data-kind]) svg:first-child,
+    #bag[data-kind="0"] svg:first-child,
+    #bag[data-kind="1"] svg:nth-child(2),
+    #bag[data-kind="2"] svg:nth-child(3) {
+      display: block;
+    }
+    #bag.clipped:before {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      top: 12%;
+      right: 6%;
+      background: linear-gradient(#61c186 38%, #206f54 38% 58%, #4da264 58%);
+      width: 42%;
+      height: 11%;
+      border-radius: 3px;
+      transform: rotate(-38deg);
+      box-shadow: 0 3px 2px #083c3644;
+    }
+    #bag.clipped:after {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      right: 24%;
+      top: 14%;
+      width: 7px;
+      height: 7px;
+      background: #dbe3df;
+      border: 2px solid #36536a;
+      border-radius: 50%;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    header {
+      left: max(5%, env(safe-area-inset-left));
+    }
+    #recent {
+      margin-right: auto;
+      padding: 3px;
+      background: #fff;
+      border-radius: 10px;
+      transform: rotate(-6deg);
+      width: 36px;
+      height: 43px;
+    }
+    #recent img {
+      width: 100%;
+      height: 100%;
+      border-radius: 7px;
+      object-fit: cover;
+    }
+    #photo {
+      margin-right: auto;
+    }
+    #photo:has(+ #recent:not([hidden])) {
+      margin-right: 0;
+    }
+    #frame {
+      display: block;
+      max-width: 100%;
+      max-height: 46dvh;
+      margin: auto;
+      border-radius: 10px;
+      user-select: auto;
+      -webkit-touch-callout: default;
+    }
+    #album nav {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    #album nav > * {
+      flex: 1;
+      min-height: 44px;
+      background: #126d77;
+      border-radius: 12px;
+      color: white;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+    #strip {
+      overflow: auto;
+      display: flex;
+      gap: 7px;
+      margin: 12px 0;
+      touch-action: pan-x;
+    }
+    #strip button {
+      flex: none;
+      border-radius: 8px;
+      overflow: hidden;
+      padding: 0;
+      touch-action: pan-x;
+    }
+    #strip img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      touch-action: pan-x;
+    }
+    #strip [aria-pressed="true"] {
+      border: 3px solid #ffac43;
+    }
+    #album p {
+      margin: 6px 0 0;
+    }
+    @media (max-height: 500px) {
+      #frame {
+        max-height: 30vh;
+      }
+      #album h2 {
+        margin-bottom: 6px;
+      }
+    }
+    #guide dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 16px;
+      font-size: 13px;
+    }
+    #guide dt,
+    #guide dd {
+      margin: 0;
+    }
+    #journal,
+    #crank,
+    #haul {
+      position: fixed;
+      bottom: max(17px, env(safe-area-inset-bottom));
+    }
+    #journal {
+      left: 5%;
+      width: auto;
+      padding: 0 15px;
+      font-weight: bold;
+    }
+    #haul {
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 18%;
+      background: #113951e8;
+      color: white;
+      border-radius: 18px;
+      padding: 12px 18px;
+      font-size: 14px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    #haul {
+      bottom: calc(max(17px, env(safe-area-inset-bottom)) + 56px);
+    }
+    #haul button {
+      color: #123e60;
+      display: inline-flex;
+      width: auto;
+      height: 40px;
+      margin: 9px 4px 0;
+      padding: 0 16px;
+      font-weight: bold;
+    }
+    #haul button:last-child {
+      background: #ffcf71;
+    }
+    #entries div {
+      padding: 10px 0;
+      border-top: 1px solid #d6e3de;
+      font-size: 14px;
+    }
+    #entries small {
+      display: block;
+      font-weight: 500;
+      margin-top: 4px;
+      color: #4a6a77;
+    }
+    #log {
+      max-height: 62dvh;
+    }
+    @media (max-height: 480px) {
+      #haul {
+        left: 5%;
+        transform: none;
+        bottom: 26%;
+      }
+      #crank {
+        bottom: 4%;
+      }
+    }
+    #shoo {
+      position: fixed;
+      left: 5%;
+      bottom: calc(18% + env(safe-area-inset-bottom));
+      background: #103753aa;
+      color: white;
+      box-shadow: none;
+    }
+    #view {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      box-shadow:
+        inset 0 0 0 5px #112d36,
+        inset 0 0 80px #0b212a70;
+      color: white;
+    }
+    #view > * {
+      pointer-events: auto;
+    }
+    #view:before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(
+          90deg,
+          transparent 33.2%,
+          #fff5 33.3%,
+          transparent 33.5%,
+          transparent 66.5%,
+          #fff5 66.6%,
+          transparent 66.8%
+        ),
+        linear-gradient(
+          transparent 33.2%,
+          #fff5 33.3%,
+          transparent 33.5%,
+          transparent 66.5%,
+          #fff5 66.6%,
+          transparent 66.8%
+        );
+    }
+    #view:after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 48px;
+      height: 48px;
+      border: 1px solid #fff9;
+      border-radius: 8px;
+    }
+    #view footer {
+      position: absolute;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #113042bb;
+      padding: 8px 16px;
+      border-radius: 44px;
+    }
+    #view button {
+      background: transparent;
+      box-shadow: none;
+      color: white;
+      min-width: 55px;
+      font-weight: bold;
+    }
+    #view #snap {
+      width: 58px;
+      height: 58px;
+      background: white;
+      border: 4px solid #213a49;
+      outline: 2px solid white;
+    }
+    #view #leave {
+      position: absolute;
+      top: max(18px, env(safe-area-inset-top));
+      right: 16px;
+      background: #113042bb;
+    }
+    #view input {
+      position: absolute;
+      width: min(60vw, 260px);
+      bottom: calc(111px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      accent-color: #ffba3a;
+    }
+    #view output {
+      position: absolute;
+      top: max(24px, env(safe-area-inset-top));
+      left: 20px;
+      font: 700 14px monospace;
+      text-shadow: 0 1px 3px #102e40;
+    }
+    body.finder
+      :is(
+        #bag,
+        #tools,
+        #journal,
+        #shoo,
+        #crank,
+        #haul,
+        aside,
+        header button:not(#recent)
+      ) {
+      display: none;
+    }
+    body.finder header {
+      top: max(64px, calc(env(safe-area-inset-top) + 40px));
+      z-index: 2;
+    }
+    #guide dl {
+      gap: 10px;
+    }
+    @media (max-height: 500px) {
+      #shoo {
+        bottom: 25%;
+      }
+    }
+    #entries button {
+      float: right;
+      width: 53px;
+      height: 36px;
+      font-size: 13px;
+    }
+    @media (max-height: 500px) {
+      #view footer {
+        bottom: 7px;
+        padding: 5px 8px;
+        gap: 4px;
+      }
+      #view #snap {
+        width: 46px;
+        height: 46px;
+        min-width: 46px;
+      }
+      #view input {
+        left: 25%;
+        width: 25%;
+        bottom: 22px;
+      }
+    }
+    @media (max-width: 350px) {
+      #guide dl {
+        font-size: 12px;
+      }
+      #tools {
+        font-size: 12px;
+        padding: 0 10px;
+      }
+    }
+    #journal {
+      left: auto;
+      right: 5%;
+      bottom: calc(19% + env(safe-area-inset-bottom));
+      height: 36px;
+      padding: 0 11px;
+      background: #103753ba;
+      color: white;
+      font-size: 12px;
+      box-shadow: none;
+    }
+    #journal.fresh:after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ffb333;
+      border: 2px solid white;
+    }
+    body.angling #journal {
+      bottom: max(17px, env(safe-area-inset-bottom));
+    }
+    #log summary {
+      cursor: pointer;
+      padding: 14px;
+      background: #e6eeeb;
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+    #memories {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      color: #496b78;
+      font-size: 13px;
+    }
+    #memories article {
+      background: white;
+      padding: 6px;
+      box-shadow: 0 2px 5px #28485112;
+      border: 1px solid #e9e5d7;
+    }
+    #memories article div {
+      padding: 5px 2px;
+      color: #213f53;
+      word-break: keep-all;
+    }
+    #memories article:first-child {
+      grid-column: 1/-1;
+    }
+    #memories img {
+      width: 100%;
+      max-height: 175px;
+      object-fit: cover;
+      display: block;
+    }
+    #memories small {
+      display: block;
+      color: #718891;
+      margin-top: 4px;
+      font-weight: 500;
+    }
+    #haul {
+      padding: 10px;
+    }
+    #haul button {
+      margin: 8px 2px 0;
+      padding: 0 10px;
+    }
+    #storage {
+      color: #9b4523;
+    }
+    @media (max-height: 480px) {
+      #journal {
+        bottom: 28%;
+      }
+      #haul {
+        left: 22%;
+      }
+    }
+    #bag.empty svg g {
+      visibility: hidden;
+    }
+    #bag.empty svg {
+      transform: scale(0.82, 0.53) translateY(25%) skew(9deg);
+    }
+    #bag.empty:after {
+      content: "빈 봉지";
+      position: absolute;
+      font-size: 11px;
+      font-weight: 700;
+      color: #793c27;
+      top: 53%;
+    }
+    #pearl {
+      position: fixed;
+      z-index: 1;
+      transform: translate(-50%, -50%);
+      width: 56px;
+      height: 56px;
+      box-shadow: none;
+      background: transparent;
+    }
+    #pearl span {
+      position: absolute;
+      bottom: 95%;
+      padding: 5px 10px;
+      white-space: nowrap;
+      border-radius: 14px;
+      color: #244454;
+      background: #fff9e9;
+      font-weight: 700;
+      font-size: 12px;
+      box-shadow: 0 2px 6px #08466129;
+    }
+    #pearl span:after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: calc(50% - 5px);
+      border: 5px solid transparent;
+      border-top-color: #fff9e9;
+    }
+    #pearl:after {
+      content: "✦";
+      color: white;
+      font-size: 20px;
+      text-shadow: 0 0 6px #fba61c;
+      position: absolute;
+      top: 0;
+      right: 0;
+      animation: glow 1.3s infinite alternate;
+    }
+    @keyframes glow {
+      from {
+        opacity: 0.32;
+        transform: scale(0.54);
+      }
+      to {
+        transform: scale(1.15);
+      }
+    }
+    body.finder #pearl,
+    #pearl[hidden] {
+      display: none;
+    }
+    #pearls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 0 0 12px;
+    }
+    #pearls button {
+      width: auto;
+      height: 38px;
+      gap: 7px;
+      background: #deefed;
+      color: #164d56;
+      border-radius: 11px;
+      font-size: 12px;
+      padding: 0 10px;
+    }
+    #pearls button:before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--ink);
+      border: 1px solid #0001;
+    }
+    #pearls button:after {
+      content: "›";
+      font-size: 17px;
+    }
+    #findTitle {
+      font-size: 13px;
+      margin: 16px 0 8px;
+      color: #46717b;
+    }
+    #pearls span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border-radius: 20px;
+      background: #f1eee3;
+      font-size: 12px;
+    }
+    #pearls span:not(.find):before {
+      content: "";
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 30% 28%,
+        white 6%,
+        var(--tint) 48%,
+        #0003
+      );
+      box-shadow: inset -2px -1px 3px #37466043;
+    }
+    dialog:has(:is(#picker, #log, #post, #memory):not([hidden])) {
+      box-sizing: border-box;
+      width: min(378px, 92vw);
+      max-height: min(82dvh, calc(var(--vh) - 32px));
+      border-radius: 16px;
+      padding: 21px;
+      background: #fffbef;
+      box-shadow: none;
+    }
+    dialog:has(:is(#picker, #log, #post, #memory):not([hidden])) #close {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: #fffbef;
+      color: #44616b;
+    }
+    #tools {
+      gap: 7px;
+      padding: 0 13px;
+      border-radius: 24px;
+      background: #fffbef;
+      box-shadow: none;
+    }
+    #tools svg.pack,
+    #items .pack {
+      width: 25px;
+      height: 25px;
+      stroke: none;
+    }
+    #tools svg:last-child {
+      color: #906446;
+    }
+    #items {
+      gap: 9px;
+    }
+    #items button {
+      background: #f6f0df;
+      border: 2px solid transparent;
+      border-radius: 11px;
+      flex-direction: column;
+      gap: 8px;
+      height: clamp(92px, 15vh, 116px);
+      font-size: 14px;
+    }
+    #items .pack {
+      height: 48px;
+      width: 48px;
+    }
+    #items button[aria-pressed="true"] {
+      color: #883e20;
+      background: #ffecd0;
+      border-color: #d8794f;
+    }
+    #log {
+      max-height: none;
+    }
+    :is(#picker, #log, #post, #memory) h2 {
+      font-size: 21px;
+      margin: 0 0 16px;
+      line-height: 36px;
+      letter-spacing: -0.9px;
+      color: #814729;
+    }
+    #findTitle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      margin: 0 0 5px;
+    }
+    #discard {
+      width: auto;
+      padding: 0 2px;
+      background: none;
+      color: #995338;
+      font-size: 12px;
+    }
+    #log summary {
+      background: none;
+      border-radius: 0;
+      border-block: 1px solid #dedacc;
+      padding: 14px 0;
+      font-size: 14px;
+      margin: 12px 0;
+    }
+    #pearls button {
+      background: #f3eedf;
+      border-radius: 8px;
+      height: 41px;
+    }
+    #pearls button:before {
+      border-radius: 50%;
+    }
+    #pearls button:after {
+      content: none;
+    }
+    #memories {
+      display: block;
+      font-size: 14px;
+    }
+    #memories article {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: none;
+      box-shadow: none;
+      border: 0;
+      border-bottom: 1px solid #e8e2d3;
+      padding: 10px 0;
+    }
+    #memories button {
+      flex: none;
+      width: 28%;
+      height: auto;
+      aspect-ratio: 1.25;
+      background: none;
+      padding: 0;
+      overflow: hidden;
+      border-radius: 7px;
+    }
+    #memories img {
+      height: 100%;
+    }
+    #memories small {
+      font-size: 11px;
+    }
+    #memory img {
+      display: block;
+      max-height: 53dvh;
+      max-width: 100%;
+      margin: auto;
+      object-fit: contain;
+    }
+    #memory nav {
+      display: flex;
+      gap: 8px;
+    }
+    #memory nav > * {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+    #memory a {
+      background: #1b5462;
+      color: white;
+      text-decoration: none;
+    }
+    #feedbackOpen,
+    #feedback button {
+      width: 100%;
+      font-size: 14px;
+    }
+    #feedback textarea {
+      box-sizing: border-box;
+      width: 100%;
+      resize: vertical;
+      padding: 12px;
+      font: 16px/1.5 sans-serif;
+      border: 1px solid #c9d4ce;
+      border-radius: 9px;
+      user-select: text;
+      touch-action: auto;
+    }
+    #post canvas {
+      background: #fffef7;
+      box-shadow: 0 0 0 1px #d5ceb9;
+      width: min(100%, 46dvh);
+      aspect-ratio: 1;
+      margin: auto;
+      touch-action: none;
+    }
+    #post nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 13px;
+      gap: 5px;
+    }
+    #post button,
+    #mailbox {
+      height: 44px;
+      width: auto;
+      padding: 0 12px;
+      font-size: 13px;
+      border-radius: 4px;
+      background: #e9e1cc;
+    }
+    #post button.primary,
+    #mailbox {
+      background: #1b5462;
+      color: white;
+    }
+    #post p {
+      margin: 10px 0;
+    }
+    #mailbox {
+      width: 100%;
+      margin: 9px 0;
+    }
+    @font-face {
+      font-family: Pretendard;
+      src: url("/fonts/GullUI.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    body,
+    button,
+    select,
+    textarea,
+    dialog :is(button, label, p, a),
+    #feedback textarea,
+    #tools,
+    #journal,
+    #guide dl,
+    #memories {
+      font-family:
+        Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+    body {
+      font-weight: 600;
+      letter-spacing: -0.018em;
+    }
+    dialog :is(label, p),
+    #memories article {
+      font-weight: 500;
+      line-height: 1.5;
+    }
+    dialog h2,
+    #tools,
+    #journal {
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    #stocking {
+      position: fixed;
+      transform: translate(-50%, -50%);
+      width: 60px;
+      height: 66px;
+      background: none;
+      box-shadow: none;
+      z-index: 1;
+    }
+    #stocking:after {
+      content: "✦";
+      color: #fff8c7;
+      position: absolute;
+      top: 0;
+      right: 2px;
+      font-size: 21px;
+      text-shadow: 0 0 5px #d29227;
+      animation: glow 1s infinite alternate;
+    }
+    body.finder #stocking {
+      display: none;
+    }
+    #paper {
+      position: relative;
+      width: fit-content;
+      max-width: 100%;
+      margin: auto;
+    }
+    #paper.stamped:has(canvas:not([hidden])):after {
+      content: "";
+      position: absolute;
+      right: 2%;
+      top: 2%;
+      width: 16%;
+      aspect-ratio: 1;
+      pointer-events: none;
+      background: var(--stamp) center/contain no-repeat;
+    }
+    html {
+      overflow: hidden;
+    }
+    body {
+      position: fixed;
+      inset: 0 auto auto 0;
+      width: var(--vw, 100vw);
+      height: var(--vh, 100dvh);
+      transform: translate(var(--vx, 0px), var(--vy, 0px));
+      overflow: hidden;
+      text-size-adjust: 100%;
+      -webkit-text-size-adjust: 100%;
+    }
+    body > canvas {
+      width: 100%;
+      height: 100%;
+    }
+    body > dialog[open] {
+      position: fixed;
+      inset: var(--vy) auto auto var(--vx);
+      margin: 0;
+      transform: translate(
+        calc(var(--vw) * 0.5 - 50%),
+        calc(var(--vh) * 0.5 - 50%)
+      );
+      box-sizing: border-box;
+      max-width: calc(var(--vw) - 24px);
+      max-height: calc(var(--vh) - 32px);
+    }
+    #journal,
+    #view #leave {
+      right: max(5%, env(safe-area-inset-right));
+    }
+    #bag {
+      width: clamp(
+        66px,
+        min(calc(var(--vh) * 0.14), calc(var(--vw) * 0.28)),
+        136px
+      );
+    }
+    #view footer {
+      gap: clamp(4px, calc(var(--vw) * 0.035), 14px);
+      padding-inline: 10px;
+    }
+    aside,
+    #haul {
+      max-width: calc(var(--vw) - 20px);
+      white-space: normal;
+      box-sizing: border-box;
+    }
+  </style>
+  <button id="shoo" aria-label="갈매기 쫓기">
+    <svg viewBox="0 0 24 24">
+      <path
+        d="M2 9h13a3 3 0 1 0-3-3M3 13h16a2 2 0 1 1-2 2M5 17h5a2 2 0 1 1-2 2"
+      />
+    </svg>
+  </button>
+  <div id="view" hidden>
+    <output></output><button id="leave">닫기</button
+    ><input
+      id="zoom"
+      aria-label="줌"
+      type="range"
+      value="1.3"
+      min="1"
+      max="4"
+      step=".1"
+    />
+    <footer>
+      <button id="filter">원본</button
+      ><button id="snap" aria-label="셔터"></button
+      ><button id="roll">0°</button>
+    </footer>
+  </div>
+  <header>
+    <button id="photo" aria-label="사진 찍기">
+      <svg viewBox="0 0 24 24">
+        <path d="M2 8q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v11q0 2-2 2H4q-2 0-2-2Z" />
+        <circle cx="12" cy="13" r="4" />
+      </svg>
+    </button>
+    <button id="recent" hidden aria-label="사진첩"><img alt="" /></button>
+    <button id="help" aria-label="놀이 안내">
+      <svg viewBox="0 0 24 24">
+        <path d="M7 8a5 5 0 1 1 8 4q-3 1-3 4M12 20v.2" />
+      </svg>
+    </button>
+    <button id="sound" aria-label="소리 끄기">
+      <svg viewBox="0 0 24 24">
+        <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor" />
+        <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+      </svg>
+    </button>
+    <button id="gear" aria-label="바다 설정">
+      <svg viewBox="0 0 24 24">
+        <path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11" />
+        <circle cx="9" cy="6" r="2" />
+        <circle cx="15" cy="12" r="2" />
+        <circle cx="8" cy="18" r="2" />
+      </svg>
+    </button>
+  </header>
+  <button id="tools">
+    <span>새우깡</span><svg viewBox="0 0 16 16"><path d="m3 10 5-5 5 5" /></svg>
+  </button>
+  <dialog>
+    <button id="close" aria-label="닫기">×</button>
+    <section id="album">
+      <h2>바다 사진첩</h2>
+      <img id="frame" alt="촬영한 사진" />
+      <nav><a id="save">사진 저장</a><button id="share">공유</button></nav>
+      <div id="strip"></div>
+      <p>
+        최근 12장만 잠시 보관해요. 새로고침 전에 마음에 드는 사진을 저장하세요.
+      </p>
+    </section>
+    <section id="guide">
+      <h2>조작</h2>
+      <dl>
+        <dt>탭</dt>
+        <dd>먹이 주기</dd>
+        <dt>길게 누르기</dt>
+        <dd>먹이 내밀기</dd>
+        <dt>드래그</dt>
+        <dd>둘러보기</dd>
+        <dt>먹이 드래그</dt>
+        <dd>먹이 주기</dd>
+        <dt>바람 버튼</dt>
+        <dd>갈매기 쫓기</dd>
+        <dt>낚시</dt>
+        <dd>낚시하기</dd>
+      </dl>
+    </section>
+    <section id="log">
+      <h2>여행 기록</h2>
+      <small id="storage" hidden
+        >이 브라우저에서는 기록을 저장할 수 없어요.</small
+      >
+      <h3 id="findTitle" hidden>
+        갈매기 소품함<button id="discard">모두 버리기</button>
+      </h3>
+      <div id="pearls"></div>
+      <button id="mailbox" hidden>그림 편지</button>
+      <details>
+        <summary>낚시 가방</summary>
+        <p id="total"></p>
+        <div id="entries"></div>
+      </details>
+      <div id="memories"></div>
+    </section>
+    <section id="memory" hidden>
+      <h2>여행 사진</h2>
+      <img alt="" />
+      <p></p>
+      <nav><button>기록으로</button><a>사진 저장</a></nav>
+    </section>
+    <section id="feedback" hidden>
+      <h2>개선·버그 제보</h2>
+      <textarea
+        rows="6"
+        maxlength="800"
+        placeholder="불편했던 점이나 제안을 적어 주세요."
+        aria-label="제보 내용"
+      ></textarea>
+      <p role="status"></p>
+      <button></button>
+    </section>
+    <section id="settings">
+      <h2>오늘의 바다</h2>
+      <label
+        >테마<select id="theme">
+          <option value="normal">기본</option>
+          <option value="christmas">크리스마스</option>
+        </select></label
+      >
+      <label
+        >시간<select id="hour">
+          <option value="cycle">낮과 노을 순환</option>
+          <option value="now">기기 현재 시각</option>
+          <option value="random" selected>무작위</option>
+          <option value="6">새벽</option>
+          <option value="12">한낮</option>
+          <option value="18">노을</option>
+          <option value="0">한밤</option>
+        </select></label
+      >
+      <label
+        >날씨<select id="weather">
+          <option value="clear">맑음</option>
+          <option value="cloud">흐림</option>
+          <option value="rain">비</option>
+          <option value="fog">안개</option>
+          <option value="snow">눈</option>
+          <option value="random" selected>무작위</option>
+          <option value="live">실제 날씨</option>
+        </select></label
+      >
+      <div id="live" hidden>
+        <p>
+          반올림한 현재 위치를
+          <a href="https://open-meteo.com/" target="_blank" rel="noopener"
+            >Open-Meteo</a
+          >에 보내요.
+        </p>
+        <p id="status" role="status"></p>
+      </div>
+      <p>무작위는 1분마다 바뀝니다.</p>
+      <button id="feedbackOpen">개선·버그 제보하기</button>
+    </section>
+    <section id="picker">
+      <h2>도구 선택</h2>
+      <div id="items">
+        <button>새우깡</button><button>식빵</button><button>멸치</button
+        ><button>낚싯대</button>
+      </div>
+    </section>
+    <section id="post" hidden>
+      <h2>그림 편지</h2>
+      <p id="postNote"></p>
+      <div id="paper"></div>
+      <nav id="actions"></nav>
+    </section>
+  </dialog>
+  <button id="bag" aria-label="과자 봉지. 누르면 흔들기, 위로 밀면 쏟기">
+    <svg viewBox="0 0 120 146" aria-hidden="true">
+      <path fill="#a53723" d="M5 20 113 17 104 49 9 48Z" />
+      <g stroke="#ffa32b" stroke-width="12">
+        <path d="M32 36 20 9M50 40 49 6M67 34 79 9M82 38 100 12" />
+      </g>
+      <path
+        fill="#f34e33"
+        d="M4 21 27 26 56 23 82 28 116 18 110 62 118 141 3 141 11 65Z"
+      />
+      <path fill="#ff7950" d="M4 21 27 26 18 60 19 117 3 141 11 65Z" />
+      <path fill="#be3026" d="M116 18 110 62 118 141 103 128 99 46Z" />
+      <path fill="#fff2ca" d="M8 42 109 36 110 106 6 116Z" />
+      <path fill="#ffce39" d="M7 108 110 98 111 108 6 118Z" />
+      <g transform="rotate(-8 60 70)">
+        <path
+          fill="#f04c29"
+          d="M26 68Q46 38 77 54Q101 70 71 88L78 98 58 93 59 81Q83 68 63 65L39 75Z"
+        />
+        <path
+          stroke="#fff4d7"
+          stroke-width="3"
+          d="M59 51 57 66M74 53 67 66M87 69 74 70"
+        />
+        <circle cx="44" cy="62" r="3.5" fill="#27364b" />
+        <path
+          stroke="#ef532c"
+          stroke-width="3"
+          d="M41 55Q10 41 21 70M32 61 20 56"
+        />
+      </g>
+    </svg>
+    <svg viewBox="0 0 120 146" aria-hidden="true">
+      <defs>
+        <pattern
+          id="gingham"
+          width="18"
+          height="18"
+          patternUnits="userSpaceOnUse"
+        >
+          <path fill="#fff5d3" d="M0 0H18V18H0Z" />
+          <path fill="#ce6044" fill-opacity=".57" d="M0 0H9V18H0Z" />
+          <path fill="#c43e2e" fill-opacity=".57" d="M0 0H18V9H0Z" />
+        </pattern>
+      </defs>
+      <path fill="#bd7445" d="M12 43 95 23 114 48 83 95 8 80Z" />
+      <g stroke-linejoin="round">
+        <path
+          fill="#ffdb91"
+          stroke="#b56123"
+          stroke-width="6"
+          d="M31 65V27C12 4 54 -5 64 10 83 -3 113 13 98 29L99 68Z"
+        />
+        <path
+          fill="#fff1bb"
+          stroke="#dd8c3e"
+          stroke-width="6"
+          d="M17 81V38C0 13 41 4 54 19 72 3 110 20 91 41L93 81Z"
+        />
+        <path fill="#e8b86b" d="M36 32h4v4h-4zm19 10h4v3h-4zm19-15h3v4h-3z" />
+      </g>
+      <path
+        fill="url(#gingham)"
+        d="M8 42 38 51 70 47 111 36 114 127 101 142 13 142 5 130Z"
+      />
+      <path fill="#783321" opacity=".31" d="M111 36 114 127 101 142 95 51Z" />
+      <path fill="#fff9e3" d="M8 56 32 60 103 52 106 116 8 122Z" />
+      <path
+        fill="#924826"
+        d="M8 60 103 54 103 57 8 64ZM9 114 105 109 105 112 9 117Z"
+      />
+      <g
+        fill="none"
+        stroke="#b56b28"
+        stroke-width="3.5"
+        stroke-linecap="round"
+        transform="rotate(8 55 88)"
+      >
+        <path
+          d="M35 88Q32 78 44 77L65 72Q80 71 82 82V94L55 102 35 99ZM35 87Q43 75 55 87V101M55 87 82 81M54 76 59 82M66 74 71 79"
+        />
+      </g>
+    </svg>
+    <svg viewBox="0 0 120 146" aria-hidden="true">
+      <path fill="#123350" d="M7 27 20 15 97 11 114 23 98 44 14 48Z" />
+      <g
+        fill="#dae6ed"
+        stroke="#5c809a"
+        stroke-width="2"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M24 37 30 18 20 7 32 11 41 3 37 18 40 39ZM48 35 51 16 45 4 56 10 67 5 60 19 63 34ZM74 36 83 20 82 3 90 12 104 9 93 23 89 40Z"
+        />
+      </g>
+      <path
+        fill="#164667"
+        d="M5 24Q56 33 114 21L108 52 115 131 106 141 11 141 5 131 11 51Z"
+      />
+      <path
+        fill="#52cacc"
+        d="M6 29Q57 38 113 26L112 33Q63 43 8 36ZM9 40Q54 47 111 37L111 40Q55 50 9 43Z"
+      />
+      <path
+        fill="#a5e6e1"
+        d="M12 59Q34 45 58 54T109 51L111 107Q77 99 59 108T9 111Z"
+      />
+      <path fill="#0c7586" d="M11 91Q32 80 53 95T110 87L111 110 9 115Z" />
+      <g transform="rotate(-12 60 80)">
+        <path
+          fill="#fff7d4"
+          d="M20 76Q40 48 82 76L99 63 94 80 97 94 81 83Q44 106 20 76Z"
+        />
+        <path fill="#2c638a" d="M20 76Q40 48 82 76Q45 68 20 76Z" />
+        <circle fill="#15354c" cx="34" cy="78" r="4" />
+        <path fill="#5896ad" d="M46 74 48 85 44 91 52 85Z" />
+      </g>
+      <path
+        stroke="#74d9d9"
+        fill="none"
+        stroke-width="3"
+        d="M11 112Q23 105 33 112T54 112T75 112T96 112L110 109M12 121Q23 114 33 121T54 121T75 121T96 121L109 118"
+      />
+      <path fill="#fff" opacity=".21" d="M7 44 18 46 22 133 8 130Z" />
+    </svg>
+  </button>
+  <button id="stocking" hidden aria-label="양말 속 선물 꺼내기"></button
+  ><button id="pearl" hidden><span></span></button>
+  <button id="journal" aria-label="여행 기록">여행 기록</button>
+  <div id="haul" hidden>
+    <div id="name"></div>
+    <button id="release">놓아주기</button><button id="use">사용</button
+    ><button id="keep">챙기기</button>
+  </div>
+  <aside></aside>
+  <script type="module" src="/main.ts"></script>
+</html>

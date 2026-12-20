@@ -87,7 +87,7 @@ export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Perspecti
       shutter.disabled=false
       if(!blob)return
       const url=URL.createObjectURL(blob)
-      const file=new File([blob],'끼끼룩-'+Date.now()+'.jpg',{type:'image/jpeg'})
+      const file=new File([blob],'끼룩-'+Date.now()+'.jpg',{type:'image/jpeg'})
       const button=document.createElement('button'),img=new Image()
       img.src=preview.src=url
       img.alt='촬영 사진 '+new Date().toLocaleTimeString()

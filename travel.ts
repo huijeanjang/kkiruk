@@ -99,7 +99,7 @@ function previewMoment(event:Moment){
   const photo=view.querySelector('img')!,save=view.querySelector('a')!
   photo.src=save.href=event.src
   photo.alt=event.title
-  save.download='끼끼룩-'+event.at+'.jpg'
+  save.download='끼룩-'+event.at+'.jpg'
   view.querySelector('p')!.textContent=event.title
   log.hidden=true
   view.hidden=false

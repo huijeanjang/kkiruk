@@ -1,5 +1,5 @@
 {
-  "name": "kkikkiruk",
+  "name": "kkiruk",
   "main": "cloud/worker.mjs",
   "compatibility_date": "2026-05-01",
   "workers_dev": true,

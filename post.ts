@@ -97,7 +97,7 @@ function compose(){
   drawing=true
   paper.hidden=false
   paint(strokes)
-  note.textContent=online?'운영자가 승인한 그림만 다른 여행자에게 전달됩니다. 개인 정보는 그리지 마세요. 7일 보관.':'오프라인 · 이 기기에만 저장됩니다.'
+  note.textContent=online?'이 편지는 어딘가에 사는 누군가에게 전해집니다.':'오프라인 · 이 기기에만 저장됩니다.'
   actions.replaceChildren()
   action('한 획 취소',()=>{strokes.pop();paint(strokes);save()})
   action('새 종이',()=>{strokes=[];paint(strokes);save()})

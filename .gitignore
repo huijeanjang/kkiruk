@@ -18,6 +18,7 @@ workers-site.txt
 .kkikkiruk/
 *.cmd
 끼끼룩.html
+끼룩.html
 *.md
 !README.md
 public/fonts/PretendardVariable.woff2
