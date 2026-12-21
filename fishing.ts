@@ -1,11 +1,12 @@
 import {count as stat,caughtOne} from './stats'
 import {innerWidth,innerHeight} from './viewport'
-import {journal as showHistory,remember,known,finds,takeFind,festiveLoot} from './travel'
+import {journal as showHistory,remember,known,finds,takeFind,festiveLoot,everydayFinds,everydayLoot} from './travel'
 import * as T from 'three'
 import {box} from './model'
 import {pole,spray} from './fishingFX'
 import {audio} from './sound'
 import {type Entry,draw,pools,specimen,tiers,portrait} from './catch'
+import {t,t as say,ko,word} from './i18n'
 
 const V=T.Vector3,clamp=T.MathUtils.clamp
 const ui=(name:string)=>document.getElementById(name)!
@@ -14,6 +15,12 @@ type State='idle'|'cast'|'wait'|'bite'|'wind'|'show'|'release'|'stolen'
 type RecordRow={count:number,best:number,kept:number}
 let book:Record<string,RecordRow>={}
 try{book=JSON.parse(localStorage.getItem('gull-log')||'{}')||{}}catch{}
+// Renamed catches: move records saved under the old names.
+for(const [old,name] of [["다음 판 입장권","티켓"],["수압에 눌린 보물상자","보물상자"],["심해용 조이스틱","조이스틱"],["잠수왕의 왕관","왕관"],["세이브 포인트 부표","방수 카메라"],["부표","방수 카메라"],["선장의 비상용 닻","닻"]])if(book[old]){
+  const a=book[old],b=book[name]
+  book[name]=b?{count:a.count+b.count,best:Math.max(a.best,b.best),kept:a.kept+b.kept}:a
+  delete book[old]
+}
 function log(){
   try{localStorage.setItem('gull-log',JSON.stringify(book))}catch{}
   const list=ui('entries')
@@ -23,7 +30,7 @@ function log(){
     const heading=document.createElement('h4'),count=document.createElement('span')
     const grid=document.createElement('div')
     grid.className='slots'
-    heading.textContent=tiers[i]
+    heading.textContent=t(tiers[i])
     heading.append(count)
     list.append(heading,grid)
     let mine=0
@@ -37,8 +44,8 @@ function log(){
       mine++
       const slot=document.createElement('button'),icon=new Image()
       slot.dataset.name=name
-      slot.setAttribute('aria-label',name)
-      slot.title=name
+      slot.setAttribute('aria-label',word(name))
+      slot.title=word(name)
       icon.alt=''
       icon.src=portrait(entry)
       slot.append(icon)
@@ -151,8 +158,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
   }
   let opened=-1
   function label(type:string){
-    const verbs:Record<string,string>={present:'풀어 보기',sock:'걸기',chest:'열기',bottle:'편지 꺼내기',shell:'귀에 대기',keys:'연주',duck:'띄우기',crown:'씌우기',portal:'포털 열기',stick:'조종하기',save:'풍경 저장'}
-    ui('use').textContent=verbs[type]??'사용'
+    const verbs:Record<string,string>={present:'풀어 보기',sock:'걸기',chest:'열기',bottle:'편지 꺼내기',shell:'귀에 대기',keys:'연주',duck:'띄우기',crown:'씌우기',portal:'포털 열기',stick:'조종하기',save:'찍기'}
+    ui('use').textContent=t(verbs[type]??'사용')
   }
   function reset(){
     opened=-1
@@ -172,7 +179,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
   ui('entries').onclick=e=>{
     const name=(e.target as HTMLElement).closest<HTMLElement>('[data-name]')?.dataset.name
     if(!name||!book[name])return
-    if(state!=='idle'){ui('total').textContent='낚시를 마친 뒤 꺼낼 수 있어요';return}
+    if(state!=='idle'){ui('total').textContent=t('낚시를 마친 뒤 꺼낼 수 있다');return}
     const tier=pools.findIndex(pool=>pool.some(row=>row[0]===name))
     const entry=pools[tier].find(row=>row[0]===name)!
     const {best,kept}=book[name]
@@ -188,9 +195,9 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     ui('keep').hidden=true
     // Anything caught once can be looked at; only kept ones can be put to use.
     ui('use').hidden=!kept
-    ui('release').textContent=kept?'다시 넣기':'닫기'
+    ui('release').textContent=t(kept?'다시 넣기':'닫기')
     label(entry[1])
-    ui('name').textContent=name+(tier<2?' · 최대 '+best+'cm':'')+' · 보관 '+kept
+    ui('name').textContent=t(tier<2?'{name} · 최대 {best}cm · 보관 {kept}':'{name} · 보관 {kept}',{name,best,kept})
   }
   let trick=0,early=-10,hooked=false,recorded=false,contest=0
   // A big fish that sometimes chases a small catch: it trails the line with its fin up,
@@ -335,11 +342,11 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     log()
     if(tier<2&&length>known.best){
       known.best=length
-      remember('내 가장 큰 물고기 · '+name+' '+length+'cm',.32,'rare')
-    }else if(tier>=2&&row.count===1)remember(name+'까지 낚았다',.3,'rare')
+      remember(ko('내 가장 큰 물고기 · {name} {length}cm',{name,length}),.32,'rare')
+    }else if(tier>=2&&row.count===1)remember(ko('{name}까지 낚았다',{name}),.3,'rare')
     label(entry[1])
-    ui('name').textContent=name+' · '+length+'cm'+(row.count===1?'  ✦':'')
-    ui('release').textContent=tier<2?'놓아주기':'치우기'
+    ui('name').textContent=t('{name} · {length}cm',{name,length})+(row.count===1?'  ✦':'')
+    ui('release').textContent=t(tier<2?'놓아주기':'치우기')
   }
   function land(){
     state='show'
@@ -360,8 +367,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     }
     if(type==='chest'||type==='present'){
       opened=time
-      const missing=finds.map((_,i)=>i).filter(i=>i<11&&!known.finds[i])
-      const i=type==='present'?festiveLoot():missing.length?missing[Math.floor(Math.random()*missing.length)]:Math.floor(Math.random()*11)
+      const missing=everydayFinds.filter(i=>!known.finds[i])
+      const i=type==='present'?festiveLoot():missing.length?missing[Math.floor(Math.random()*missing.length)]:everydayLoot()
       takeFind(i)
       const loot=prize(i)
       loot.visible=true
@@ -369,8 +376,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       loot.scale.setScalar(0)
       catchFish.children[0].add(loot)
       ui('keep').hidden=ui('use').hidden=true
-      ui('release').textContent='닫기'
-      ui('name').textContent='철컥…'
+      ui('release').textContent=t('닫기')
+      ui('name').textContent=t('철컥…')
       loot.userData.label=finds[i].name
       audio('reel')
       return
@@ -383,7 +390,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     book[landed.entry[0]].kept++
     log()
     reset()
-    notify('낚시 가방에 넣었어요')
+    notify('낚시 가방에 넣었다')
   }
   ui('release').onclick=()=>{
     if(state!=='show')return
@@ -538,9 +545,9 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
           loot.rotation.y=.44*Math.sin(t*2)
           if(q>.5&&!loot.userData.revealed){
             loot.userData.revealed=true
-            ui('name').textContent=loot.userData.label+' · 소품함에 보관'
+            ui('name').textContent=say('{name}(을)를 소품함에 보관했다',{name:loot.userData.label})
             journal.classList.add('fresh')
-            remember((type==='present'?'크리스마스 선물 · ':'보물상자에서 나온 ')+loot.userData.label,.1,'rare')
+            remember(ko(type==='present'?'크리스마스 선물 · {x}':'보물상자에서 나온 {x}',{x:loot.userData.label}),.1,'rare')
             audio('treasure')
           }
         }
@@ -591,7 +598,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     catchFish.position.set(0,-.18,.56)
     catchFish.scale.setScalar(.48)
     known.fishLost++
-    remember(known.fishLost+'번째로 물고기를 뺏겼다',.52,'normal','fishLost')
+    remember(ko('{n}번째로 물고기를 뺏겼다',{n:known.fishLost}),.52,'normal','fishLost')
     audio('call')
   }
   const target=new V()

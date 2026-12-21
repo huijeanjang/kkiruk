@@ -64,7 +64,10 @@ const server=createServer(async(req,res)=>{
       return send(201,{online:true})
     }
     if(action==='receive'){
-      const letter=db.prepare('SELECT id,ink FROM letters WHERE approved=1 AND author<>? AND created>? AND id NOT IN(SELECT id FROM seen WHERE reader=?) ORDER BY random() LIMIT 1').get(visitor,now-604800000,visitor)
+      // Same random pick as the Cloudflare worker: walk the id index from a random id, wrapping once.
+      const start=randomUUID()
+      const pick=side=>db.prepare('SELECT id,ink FROM letters WHERE id'+side+'? AND +approved=1 AND author<>? AND +created>? AND NOT EXISTS(SELECT 1 FROM seen WHERE reader=? AND seen.id=letters.id) ORDER BY id LIMIT 1').get(start,visitor,now-604800000,visitor)
+      const letter=pick('>=')??pick('<')
       if(!letter)return send(200,{online:true})
       db.prepare('INSERT INTO seen VALUES (?,?)').run(visitor,letter.id)
       return send(200,{online:true,id:letter.id,ink:JSON.parse(letter.ink)})
@@ -92,7 +95,8 @@ if(process.argv.includes('--review')){
     if(req.method!=='POST'||req.headers.authorization!=='Bearer '+secret||req.headers.origin!=='http://'+req.headers.host){
       res.writeHead(403);return res.end()
     }
-    const [action,id]=req.url.slice(1).split('/')
+    const url=new URL(req.url,'http://'+req.headers.host)
+    const [action,id]=url.pathname.slice(1).split('/')
     const limit=Date.now()-604800000
     if(action==='approve'&&id)db.prepare('UPDATE letters SET approved=1 WHERE id=? AND created>?').run(id,limit)
     if(action==='reject'&&id)db.prepare('DELETE FROM letters WHERE id=? AND approved=0').run(id)
@@ -100,9 +104,11 @@ if(process.argv.includes('--review')){
     if(action==='remove'||action==='unapprove'||action==='album'){
       if(action==='remove'&&id)db.prepare('DELETE FROM letters WHERE id=? AND approved=1').run(id)
       if(action==='unapprove'&&id)db.prepare('UPDATE letters SET approved=0 WHERE id=? AND approved=1').run(id)
-      const letters=db.prepare('SELECT id,created,ink,(SELECT count(*) FROM seen WHERE seen.id=letters.id) readers FROM letters WHERE approved=1 AND created>? ORDER BY created DESC LIMIT 120').all(limit)
+      const size=60,page=Math.max(0,Math.floor(Number(url.searchParams.get('page')))||0)
+      const {n:total}=db.prepare('SELECT count(*) n FROM letters WHERE approved=1 AND created>?').get(limit)
+      const letters=db.prepare('SELECT id,created,ink,(SELECT count(*) FROM seen WHERE seen.id=letters.id) readers FROM letters WHERE approved=1 AND created>? ORDER BY created DESC LIMIT ? OFFSET ?').all(limit,size,page*size)
       res.writeHead(200,{'Content-Type':'application/json'})
-      return res.end(JSON.stringify({letters}))
+      return res.end(JSON.stringify({letters,total,page,size}))
     }
     const reports=db.prepare('SELECT id,created,message FROM feedback ORDER BY created LIMIT 30').all()
     const row=db.prepare('SELECT id,created,ink FROM letters WHERE approved=0 AND created>? ORDER BY created LIMIT 1').get(limit)

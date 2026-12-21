@@ -13,7 +13,7 @@ const intro:Step[]=[
 ]
 
 const keepsakes:Step[]=[
-  {title:'소품함 · 그림 편지',target:()=>[[$('#findTitle'),$('#pearls')],$('#mailbox')],text:'갈매기 소품함: 갈매기가 준 선물을 볼 수 있다. 누르면 꺼내서 놀 수 있다.\n그림 편지: 그림을 그려 다른 여행자에게 보낼 수 있다.'},
+  {title:'소품함 · 그림 편지',target:()=>[[$('#findTitle'),$('#pearls')],$('#mailbox')],text:'소품함: 갈매기가 준 선물을 볼 수 있다. 누르면 꺼내서 놀 수 있다.\n그림 편지: 그림을 그려 다른 여행자에게 보낼 수 있다.'},
   {title:'낚시 가방 · 여행 기록',target:()=>[$('#log summary'),$('#memories article')],text:'낚시 가방: 잡은 물고기를 볼 수 있다.\n여행 기록: 특별한 순간이 사진과 함께 남는다.'}
 ]
 

@@ -1,3 +1,4 @@
+import {t} from './i18n'
 const dialog=document.querySelector('dialog')!
 for(const [button,panel] of [['recent','album'],['gear','settings'],['tools','picker']]){
   document.getElementById(button)!.onclick=()=>{
@@ -27,7 +28,7 @@ async function refresh(){
   const live=weather.value==='live'
   document.getElementById('live')!.hidden=!live
   if(!live)return
-  status.textContent='날씨를 확인하고 있어요…'
+  status.textContent=t('날씨를 확인하고 있어요…')
   actual='clear'
   try{
     const {coords:p}=await new Promise<GeolocationPosition>((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:10000,maximumAge:900000}))
@@ -38,11 +39,13 @@ async function refresh(){
     if(!Number.isFinite(code))throw Error()
     if(id!==version)return
     actual=code<=1?'clear':code<=3?'cloud':code<=48?'fog':(code>=71&&code<=77||code===85||code===86)?'snow':'rain'
-    status.textContent='현재 '+weather.querySelector('option[value="'+actual+'"]')!.textContent+' · 15분마다 갱신'
+    status.textContent=t('현재 {weather} · 15분마다 갱신',{weather:weather.querySelector('option[value="'+actual+'"]')!.textContent!})
   }catch{
-    if(id===version)status.textContent='위치 또는 네트워크를 확인해 주세요. 지금은 맑음으로 보여요.'
+    if(id===version)status.textContent=t('위치 또는 네트워크를 확인해 주세요. 지금은 맑음으로 보여요.')
   }
 }
+// December is Christmas at sea unless the player picked a theme themselves (that choice is saved).
+if(new Date().getMonth()===11)theme.value='christmas'
 for(const el of [hour,weather,theme]){
   try{
     const saved=localStorage.getItem('sea-'+el.id)
@@ -105,25 +108,25 @@ document.getElementById('feedbackOpen')!.onclick=()=>{
   document.getElementById('settings')!.hidden=true
   feedback.hidden=false
   dialog.scrollTop=0
-  info.textContent=online?'':'오프라인에서는 내용을 복사해 직접 전달할 수 있습니다.'
-  send.textContent=online?'보내기':'내용 복사'
+  info.textContent=online?'':t('오프라인에서는 내용을 복사해 직접 전달할 수 있습니다.')
+  send.textContent=t(online?'보내기':'내용 복사')
 }
 send.onclick=async()=>{
   const text=message.value.trim()
   if(!text){message.focus();return}
   if(!online){
-    try{await navigator.clipboard.writeText(text);info.textContent='복사했습니다.'}
-    catch{message.focus();message.select();info.textContent='선택한 내용을 복사해 주세요.'}
+    try{await navigator.clipboard.writeText(text);info.textContent=t('복사했습니다.')}
+    catch{message.focus();message.select();info.textContent=t('선택한 내용을 복사해 주세요.')}
     return
   }
   send.disabled=message.disabled=true
   try{
     const response=await fetch('/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'feedback',text}),signal:AbortSignal.timeout(8000)})
     // Only our own limit answers in JSON; anything else means the service is down for now.
-    if(!response.ok){info.textContent=response.status===429&&response.headers.get('content-type')?.includes('json')?'1분 후 다시 시도해 주세요.':'지금은 보낼 수 없어요 · 잠시 후 다시 시도해 주세요.';return}
+    if(!response.ok){info.textContent=t(response.status===429&&response.headers.get('content-type')?.includes('json')?'1분 후 다시 시도해 주세요.':'지금은 보낼 수 없어요 · 잠시 후 다시 시도해 주세요.');return}
     if(!(await response.json()).online)throw Error()
-    info.textContent='제보를 보냈습니다.'
+    info.textContent=t('제보를 보냈습니다.')
     message.value=''
-  }catch{info.textContent='지금은 보낼 수 없어요 · 잠시 후 다시 시도해 주세요.'}
+  }catch{info.textContent=t('지금은 보낼 수 없어요 · 잠시 후 다시 시도해 주세요.')}
   finally{send.disabled=message.disabled=false}
 }

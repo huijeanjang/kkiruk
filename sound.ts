@@ -1,3 +1,4 @@
+import {t} from './i18n'
 let ctx:AudioContext|undefined,master:GainNode,muted=false
 let nextCall=0
 function start(){
@@ -21,7 +22,7 @@ function start(){
     noise.start()
   }
 }
-export function audio(kind:'bells'|'treasure'|'squeak'|'key'|'surf'|'strike'|'melody'|'reel'|'rustle'|'throw'|'eat'|'call'|'water'|'start',key=0){
+export function audio(kind:'bells'|'treasure'|'squeak'|'key'|'surf'|'strike'|'melody'|'reel'|'rustle'|'throw'|'eat'|'call'|'water'|'start'|'boom',key=0){
   if(muted||!window.AudioContext||(!ctx&&kind==='call'))return
   start()
   const c=ctx!
@@ -40,6 +41,22 @@ export function audio(kind:'bells'|'treasure'|'squeak'|'key'|'surf'|'strike'|'me
     o.stop(t+len)
   }
   const r=Math.random()
+  if(kind==='boom'){
+    // A far-off firework: a soft low thump, then a crackle.
+    const src=c.createBufferSource(),filter=c.createBiquadFilter()
+    const buffer=c.createBuffer(1,Math.floor(c.sampleRate*1.1),c.sampleRate)
+    const samples=buffer.getChannelData(0)
+    for(let i=0;i<samples.length;i++){
+      const u=i/samples.length
+      const thump=Math.exp(-u*14)*.5,crackle=u>.12&&Math.random()<.012*(1-u)?.6:0
+      samples[i]=(Math.random()-.5)*(thump+crackle)*.22
+    }
+    src.buffer=buffer
+    filter.type='lowpass'
+    filter.frequency.value=900
+    src.connect(filter).connect(master)
+    src.start()
+  }
   if(kind==='rustle'){
     const src=c.createBufferSource(),filter=c.createBiquadFilter()
     const buffer=c.createBuffer(1,Math.floor(c.sampleRate*.43),c.sampleRate)
@@ -105,7 +122,7 @@ export function audio(kind:'bells'|'treasure'|'squeak'|'key'|'surf'|'strike'|'me
 const button=document.querySelector('#sound')!,waves=document.querySelector('#waves')!
 const path=waves.getAttribute('d')!
 function show(){
-  button.setAttribute('aria-label',muted?'소리 켜기':'소리 끄기')
+  button.setAttribute('aria-label',t(muted?'소리 켜기':'소리 끄기'))
   waves.setAttribute('d',muted?'M16 9l6 6m0-6-6 6':path)
 }
 // Stored on this device only, next to the sea settings.

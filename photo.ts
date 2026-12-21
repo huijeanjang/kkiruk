@@ -1,3 +1,4 @@
+import {t,locale} from './i18n'
 import {count as stat} from './stats'
 import {autoPhoto} from './travel'
 import {vault} from './vault'
@@ -16,7 +17,7 @@ export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Perspecti
     const file=new File([blob],'끼룩-'+at+'.jpg',{type:'image/jpeg'})
     const button=document.createElement('button'),img=new Image()
     img.src=preview.src=url
-    img.alt='촬영 사진 '+new Date(at).toLocaleString('ko-KR')
+    img.alt=t('촬영 사진')+' '+new Date(at).toLocaleString(locale)
     button.append(img)
     strip.prepend(button)
     const shot={url,file,button,at}
@@ -58,7 +59,7 @@ export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Perspecti
     camera.rotation.z=view.hidden?0:angles[r]*Math.PI/180
     camera.updateProjectionMatrix()
     view.querySelector('output')!.textContent='●  '+camera.zoom.toFixed(1)+'×'
-    filter.textContent=filters[f]
+    filter.textContent=t(filters[f])
     roll.textContent=angles[r]+'°'
     renderer.domElement.style.filter=view.hidden?'none':styles[f]
   }

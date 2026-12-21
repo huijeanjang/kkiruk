@@ -109,8 +109,9 @@ function sky(g:T.Group,k:number){
 }
 function marine(g:T.Group,k:number){
   const parts:T.Group[]=[]
-  if(k===0||k===1){
-    for(let j=0;j<(k?1:3);j++){
+  // 6: a whole pod, built like the family.
+  if(k===0||k===1||k===6){
+    for(let j=0;j<(k===6?7:k?1:3);j++){
       const a=group(g)
       parts.push(a)
       oval(a,0x446e8a,0,0,0,1.7,.49,.5)
@@ -119,9 +120,10 @@ function marine(g:T.Group,k:number){
       oval(a,navy,1.08,.09,.39,.06,.06,.06)
       oval(a,0x3c6179,-.3,.51,0,.27,.71,.19,true).rotation.z=.43
       oval(a,0x446e8a,-1.68,0,0,.39,.076,.68)
-      if(k)a.scale.set(2.6,3,2.2)
+      if(k===1)a.scale.set(2.6,3,2.2)
+      if(k===6)a.scale.setScalar(.75+.25*(j%3===0?1:0))
     }
-    if(k)for(let j=0;j<9;j++){
+    if(k===1)for(let j=0;j<9;j++){
       const spray=group(g)
       parts.push(spray)
       oval(spray,0xd6f9ff,0,0,0,.11,.53,.11)
@@ -156,7 +158,7 @@ function marine(g:T.Group,k:number){
 export function encounters(scene:T.Scene){
   let active=false,available=0
   function lane(type:'boat'|'air'|'sea',start:number){
-    const models=Array.from({length:6},(_,k)=>{
+    const models=Array.from({length:type==='sea'?7:6},(_,k)=>{
       const root=group(scene)
       root.visible=false
       if(type==='boat')boat(root,k)
@@ -183,10 +185,10 @@ export function encounters(scene:T.Scene){
         active=true
         logged=false
         start=t
-        if(!queue.length)queue=type==='air'?[0,1,2,4,5]:[0,1,2,3,4,5]
+        if(!queue.length)queue=type==='air'?[0,1,2,4,5]:type==='sea'?[0,1,2,3,4,5,6]:[0,1,2,3,4,5]
         index=wanted>=0?wanted:queue.splice(Math.floor(Math.random()*queue.length),1)[0]
         wanted=-1
-        span=2.1*(type==='boat'?21:type==='air'?[10,13,22,5,12,13][index]:[9,10,9,13,11,14][index])
+        span=2.1*(type==='boat'?21:type==='air'?[10,13,22,5,12,13][index]:[9,10,9,13,11,14,8][index])
         end=start+span
         sign=Math.random()<.5?-1:1
         // Scenes that cross the view begin off screen; a cued one skips the empty stretch.
@@ -203,12 +205,12 @@ export function encounters(scene:T.Scene){
         return
       }
       g.visible=true
-      const size=type==='sea'?[.60,.43,.53,.43,.58,.42][index]:type==='boat'&&index===4?.43:.60
+      const size=type==='sea'?[.60,.43,.53,.43,.58,.42,.6][index]:type==='boat'&&index===4?.43:.60
       g.scale.set(size*sign,size,size)
       const u=(t-start)/span,v=2*u-1
       if(!logged&&u>(type==='air'&&index===1?.55:.475)){
         logged=true
-        const names={boat:['여객선','돛단배','컨테이너선','어선','오리배','해적선'],air:['여객기','UFO','열기구','유성우','현수막 비행기','철새들'],sea:['돌고래 가족','고래','수평선의 문어','잠수함','상어','오리 가족']}
+        const names={boat:['여객선','돛단배','컨테이너선','어선','오리배','해적선'],air:['여객기','UFO','열기구','유성우','현수막 비행기','철새들'],sea:['돌고래 가족','고래','수평선의 문어','잠수함','상어','오리 가족','돌고래 떼']}
         remember('오늘 마주친 '+names[type][index],.1,'routine')
       }
       if(type==='boat'){
@@ -268,6 +270,14 @@ export function encounters(scene:T.Scene){
           const rise=T.MathUtils.smoothstep(Math.min(u,1-u),0,.23)
           g.position.set(sign*(2+v*2.6),-1.18+1.13*rise+.038*Math.sin(t*1.6),-47)
           g.rotation.y=.17*Math.sin(t*.8)
+        }else if(index===6){
+          // Closer in and quicker: leaps overlap all along the pod.
+          g.position.set(sign*v*30,0,-14)
+          parts.forEach((a,j)=>{
+            const q=((t-start)*.62-j*.37+5)%1
+            a.position.set(-j*2.3+6,4*2.4*q*(1-q)-.9,(j%2?1.2:-.8)+(j%3)*.5)
+            a.rotation.z=Math.atan2(4.8*(1-2*q),6)
+          })
         }else if(index===5){
           parts.forEach((a,j)=>a.position.set(-1.6*j,.29+.12*Math.sin(t*4+j),Math.sin(j+t*2)*.63))
         }else g.position.y=.08*Math.sin(t*3)-(index===3?2*v*v:0)

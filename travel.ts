@@ -1,5 +1,6 @@
 import {count as stat} from './stats'
 import {vault} from './vault'
+import {t,ko,memo,word,locale} from './i18n'
 // src: '' (no photo), 'vault' (kept in IndexedDB under `at`), or a data URL where IndexedDB is unavailable.
 type Moment={title:string,at:number,src:string,tier?:'rare'|'normal'|'routine'}
 const key='kkikkiruk-travel-1'
@@ -14,7 +15,7 @@ export const finds=[
   {name:'빨간 선글라스',color:0xe04034},
   {name:'컵라면 뚜껑',color:0xf5cb52},
   {name:'휘어진 티스푼',color:0xcbdcea},
-  {name:'뽑기 반지',color:0xec68ae},
+  {name:'그냥 반지',color:0xec68ae},
   {name:'바람개비',color:0x40b8cb},
   {name:'생일 나팔',color:0xfa703f},
   {name:'산타 모자',color:0xcb3433},
@@ -23,10 +24,33 @@ export const finds=[
   {name:'트리 장식볼',color:0x2f86d6},
   {name:'지팡이 사탕',color:0xf04a4a},
   {name:'징글벨',color:0xffc22e},
-  {name:'트리 꼭대기 별',color:0xffd84a}
+  {name:'트리 꼭대기 별',color:0xffd84a},
+  {name:'빨간 풍선',color:0xff5a6e},
+  {name:'작은 리본',color:0xff7fae},
+  {name:'조개껍데기',color:0xffd4c2},
+  {name:'종이배',color:0xf7f7f2},
+  {name:'복주머니',color:0xd8283a},
+  {name:'벚꽃 가지',color:0xffc0d6},
+  {name:'밀짚모자',color:0xe8c46a},
+  {name:'단풍잎',color:0xe8542a}
 ]
 // Christmas keepsakes: what a present or a full sock holds.
 export const festiveFinds=[11,12,13,14,15,16,17]
+// Everyday keepsakes, and the one each season adds now and then while it lasts.
+export const everydayFinds=[0,1,2,3,4,5,6,7,8,9,10,18,19,20,21]
+function seasonFind(){
+  const m=today.getMonth()+1,d=today.getDate(),md=m*100+d
+  if(md>=115&&md<=225)return 22
+  if(md>=315&&md<=515)return 23
+  if(md>=615&&md<=831)return 24
+  if(md>=915&&md<=1120)return 25
+  return -1
+}
+export function everydayLoot(){
+  const season=seasonFind()
+  if(season>=0&&Math.random()<.35)return season
+  return everydayFinds[Math.floor(Math.random()*everydayFinds.length)]
+}
 const gems=[{name:"달빛 진주",color:0xffe3a1},{name:"산호 진주",color:0xff8473},{name:"파도 진주",color:0x6adeff}]
 const data={sorted:Array<number>(finds.length).fill(0),finds:Array<number>(finds.length).fill(0),pearls:[0,0,0],visits:0,fed:Array<number>(36).fill(0),favorites:Array<number>(36).fill(-1),friend:-1,history:[] as Moment[],thefts:0,fishLost:0,last:'',best:0,crown:-1,seen:{} as Record<string,number>,lastPhoto:0}
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
@@ -167,7 +191,7 @@ export function feed(i:number,k:number){
   data.favorites[i]=k
   if(data.fed[i]>=2&&(data.friend<0||data.fed[i]>data.fed[data.friend]+1)){
     data.friend=i
-    remember(nickname(i)+'이랑 단골이 됐다')
+    remember(ko('{name}(이)랑 단골이 됐다',{name:nickname(i)}))
   }
   data.last=['새우깡','식빵','멸치'][k]
   save()
@@ -180,7 +204,7 @@ export function festiveLoot(){
   const u=Math.random()
   if(missing.length&&u<.75)return pick(missing)
   if(u<.85)return pick(festiveFinds)
-  return Math.floor(Math.random()*11)
+  return everydayLoot()
 }
 export function takeFind(i:number){
   data.finds[i]++
@@ -193,7 +217,7 @@ export function spendFind(i:number){
   return true
 }
 document.getElementById('discard')!.onclick=()=>{
-  if(!confirm('소품함의 선물과 진주를 모두 버릴까요? 되돌릴 수 없습니다.'))return
+  if(!confirm(t('소품함의 선물과 진주를 모두 버릴까요? 되돌릴 수 없습니다.')))return
   data.finds.fill(0)
   data.pearls.fill(0)
   save()
@@ -206,9 +230,9 @@ function previewMoment(event:Moment){
   photo.removeAttribute('src')
   save.removeAttribute('href')
   void picture(event).then(url=>{if(url)photo.src=save.href=url})
-  photo.alt=event.title
+  photo.alt=memo(event.title)
   save.download='끼룩-'+event.at+'.jpg'
-  view.querySelector('p')!.textContent=event.title
+  view.querySelector('p')!.textContent=memo(event.title)
   log.hidden=true
   view.hidden=false
   dialog.scrollTop=0
@@ -228,14 +252,14 @@ export function journal(){
     item.className='find'
     item.dataset.find=String(i)
     item.style.setProperty('--ink','#'+color.toString(16))
-    item.textContent=name+(data.finds[i]>1?' × '+data.finds[i]:'')
+    item.textContent=word(name)+(data.finds[i]>1?' × '+data.finds[i]:'')
     tray.append(item)
   })
   gems.forEach(({name,color},i)=>{
     if(!data.pearls[i])return
     const gem=document.createElement('span')
     gem.style.setProperty('--tint','#'+color.toString(16))
-    gem.textContent=name+' × '+data.pearls[i]
+    gem.textContent=word(name)+' × '+data.pearls[i]
     tray.append(gem)
   })
   const list=document.getElementById('memories')!
@@ -245,16 +269,16 @@ export function journal(){
     const row=document.createElement('article')
     const date=new Date(event.at)
     const text=document.createElement('div')
-    text.textContent=event.title
+    text.textContent=memo(event.title)
     const stamp=document.createElement('small')
-    stamp.textContent=date.toLocaleString('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+    stamp.textContent=date.toLocaleString(locale,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
     text.append(stamp)
     if(event.src){
       const link=document.createElement('button')
       link.onclick=()=>previewMoment(event)
-      link.title='사진 보기'
+      link.title=t('사진 보기')
       const image=new Image()
-      image.alt=event.title
+      image.alt=memo(event.title)
       image.onload=()=>{
         // Clean up black photos saved by older versions: drop the image, keep the memory.
         const probe=document.createElement('canvas')
@@ -276,5 +300,5 @@ export function journal(){
     row.append(text)
     list.append(row)
   }
-  if(!list.children.length)list.textContent='아직 첫 장이 비어 있어요.'
+  if(!list.children.length)list.textContent=t('아직 첫 장이 비어 있어요.')
 }

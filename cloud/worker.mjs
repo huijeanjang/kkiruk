@@ -72,8 +72,13 @@ export default {
         // Album of approved letters: delete one, or send it back to the review queue.
         if(op==='remove'&&id)await db.prepare('DELETE FROM letters WHERE id=? AND approved=1').bind(id).run()
         if(op==='unapprove'&&id)await db.prepare('UPDATE letters SET approved=0 WHERE id=? AND approved=1').bind(id).run()
-        const {results}=await db.prepare('SELECT id,created,ink,(SELECT count(*) FROM seen WHERE seen.id=letters.id) readers FROM letters WHERE approved=1 AND created>? ORDER BY created DESC LIMIT 120').bind(limit).all()
-        return json({letters:results})
+        // One page at a time, newest first, so the album shows every approved letter however many there are.
+        const size=60,page=Math.max(0,Math.floor(Number(url.searchParams.get('page')))||0)
+        const [count,list]=await db.batch([
+          db.prepare('SELECT count(*) n FROM letters WHERE approved=1 AND created>?').bind(limit),
+          db.prepare('SELECT id,created,ink,(SELECT count(*) FROM seen WHERE seen.id=letters.id) readers FROM letters WHERE approved=1 AND created>? ORDER BY created DESC LIMIT ? OFFSET ?').bind(limit,size,page*size)
+        ])
+        return json({letters:list.results,total:count.results[0].n,page,size})
       }
       const results=await db.batch([
         db.prepare('SELECT count(*) n FROM letters WHERE approved=0 AND created>?').bind(limit),
@@ -111,7 +116,12 @@ export default {
     const visitor=cookie||crypto.randomUUID()
     const headers=cookie?{}:{'Set-Cookie':'gull='+visitor+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800; Secure'}
     if(action==='receive'){
-      const row=await db.prepare('SELECT id,ink FROM letters WHERE approved=1 AND author<>? AND created>? AND NOT EXISTS(SELECT 1 FROM seen WHERE reader=? AND seen.id=letters.id) ORDER BY random() LIMIT 1').bind(visitor,limit,visitor).first()
+      // Random pick without reading every letter: ids are random UUIDs, so start at a fresh random id and
+      // walk the id index to the first letter this visitor may read, wrapping around once. The unary +
+      // keeps SQLite on the id index instead of sorting every approved letter.
+      const start=crypto.randomUUID()
+      const pick=side=>db.prepare('SELECT id,ink FROM letters WHERE id'+side+'? AND +approved=1 AND author<>? AND +created>? AND NOT EXISTS(SELECT 1 FROM seen WHERE reader=? AND seen.id=letters.id) ORDER BY id LIMIT 1').bind(start,visitor,limit,visitor).first()
+      const row=await pick('>=')??await pick('<')
       if(row){
         const marked=await db.prepare('INSERT OR IGNORE INTO seen VALUES (?,?)').bind(visitor,row.id).run()
         if(marked.meta.changes)return json({online:true,id:row.id,ink:JSON.parse(row.ink)},200,headers)

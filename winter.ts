@@ -87,6 +87,60 @@ export function accessory(g:T.Group,n:number){
       piece(g,0xffd84a,.1*Math.sin(a),.1*Math.cos(a),0,.045,.12,cone).rotation.z=-a
     }
     piece(g,0xffe98a,0,0,0,.075,.075)
+  }else if(n===18){
+    // Balloon on a string, held at the bill.
+    box(g,0xf4f4f4,.008,.9,.008,0,.45,0)
+    piece(g,0xff5a6e,0,.93,0,.035,.05,cone)
+    piece(g,0xff5a6e,0,1.12,0,.19,.23)
+    piece(g,0xffb3bd,-.07,1.2,.11,.04)
+  }else if(n===19){
+    // A small bow.
+    for(const s of [-1,1])piece(g,0xff7fae,s*.07,0,0,.07,.1,cone).rotation.z=s*Math.PI/2
+    for(const s of [-1,1])box(g,0xff7fae,.03,.08,.02,s*.03,-.06,0).rotation.z=s*.35
+    piece(g,0xe85a92,0,0,0,.035)
+  }else if(n===20){
+    // Scallop shell: a fan of ridges.
+    for(let k=0;k<7;k++){
+      const a=(k-3)*.32
+      const r=box(g,k%2?0xffc9b5:0xffe2d4,.03,.16,.02,.075*Math.sin(a),.075*Math.cos(a),0)
+      r.rotation.z=-a
+    }
+    box(g,0xffc9b5,.07,.035,.022,0,-.01,0)
+  }else if(n===21){
+    // Folded paper boat.
+    box(g,0xf7f7f2,.3,.045,.1,0,0,0)
+    for(const s of [-1,1])box(g,0xf7f7f2,.09,.045,.1,s*.17,.03,0).rotation.z=-s*.6
+    piece(g,0xffffff,0,.12,0,.1,.18,new T.ConeGeometry(1,1,3)).rotation.y=Math.PI/2
+  }else if(n===22){
+    // Lucky pouch for the new year, hanging from its cord.
+    box(g,0xffc22e,.012,.06,.012,0,-.02,0)
+    piece(g,0xd8283a,0,-.17,0,.12,.13)
+    piece(g,0xd8283a,0,-.07,0,.07,.06,cone).rotation.z=Math.PI
+    box(g,0xffc22e,.2,.025,.2,0,-.1,0)
+    piece(g,0xffc22e,0,-.18,.115,.035)
+  }else if(n===23){
+    // A cherry twig in blossom.
+    box(g,0x6b4026,.34,.025,.025,0,0,0).rotation.z=.1
+    box(g,0x6b4026,.12,.02,.02,.06,.05,0).rotation.z=.8
+    for(const [x,y] of [[-.12,.03],[.02,.04],[.1,.1],[.14,-.01]]){
+      piece(g,0xffc0d6,x,y,0,.045)
+      piece(g,0xff8fb5,x,y,.02,.016)
+    }
+  }else if(n===24){
+    // Straw hat with a red band.
+    const brim=piece(g,0xe8c46a,0,0,0,.27,.02)
+    brim.scale.z=.27
+    piece(g,0xe8c46a,0,.07,0,.14,.1)
+    box(g,0xd8352f,.26,.03,.26,0,.03,0)
+  }else if(n===25){
+    // Maple leaf.
+    for(let k=0;k<5;k++){
+      const a=(k-2)*.62
+      const lobe=piece(g,0xe8542a,.08*Math.sin(a),.08*Math.cos(a),0,.06,.12,cone)
+      lobe.rotation.z=-a
+      lobe.scale.z=.015
+    }
+    box(g,0x9a3a1a,.015,.09,.015,0,-.05,0)
   }
   bake(g)
 }

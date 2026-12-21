@@ -1,12 +1,13 @@
 import {count as stat} from './stats'
 import {festive} from './settings'
 import {remember} from './travel'
+import {t} from './i18n'
 
 const el=(id:string)=>document.getElementById(id)!
 const dialog=document.querySelector('dialog')!
 const paper=document.createElement('canvas')
 paper.width=paper.height=512
-paper.setAttribute('aria-label','그림 엽서')
+paper.setAttribute('aria-label',t('그림 엽서'))
 const ctx=paper.getContext('2d')!
 const note=el('postNote'),actions=el('actions')
 const stamp=document.createElement('canvas')
@@ -60,7 +61,7 @@ function point(e:PointerEvent){
 }
 paper.onpointerdown=e=>{
   if(!drawing||busy||pen>=0)return
-  if(strokes.length>=160||strokes.reduce((n,s)=>n+s.length,0)>=14500){note.textContent='편지가 가득 찼어요.';return}
+  if(strokes.length>=160||strokes.reduce((n,s)=>n+s.length,0)>=14500){note.textContent=t('편지가 가득 찼어요.');return}
   pointCount=strokes.reduce((n,s)=>n+s.length,0)
   pen=e.pointerId
   paper.setPointerCapture(pen)
@@ -81,6 +82,7 @@ paper.onpointermove=e=>{
 }
 paper.onlostpointercapture=()=>{pen=-1;save()}
 function action(label:string,fn:()=>void,primary=false){
+  label=t(label)
   const b=document.createElement('button')
   b.textContent=label
   if(primary)b.className='primary'
@@ -101,25 +103,25 @@ function compose(){
   drawing=true
   paper.hidden=false
   paint(strokes)
-  note.textContent=online?'이 편지는 어딘가에 사는 누군가에게 전해집니다.':down?'지금은 편지를 주고받을 수 없어요 · 그림은 이 기기에 저장돼요.':'오프라인 · 이 기기에만 저장됩니다.'
+  note.textContent=t(online?'이 편지는 어딘가에 사는 누군가에게 전해집니다.':down?'지금은 편지를 주고받을 수 없어요 · 그림은 이 기기에 저장돼요.':'오프라인 · 이 기기에만 저장됩니다.')
   actions.replaceChildren()
   action('한 획 취소',()=>{strokes.pop();paint(strokes);save()})
   action('새 종이',()=>{strokes=[];paint(strokes);save()})
   action(online?'보내기':'저장',async()=>{
-    if(!strokes.length){note.textContent='그림을 그린 뒤 눌러 주세요.';return}
+    if(!strokes.length){note.textContent=t('그림을 그린 뒤 눌러 주세요.');return}
     if(!online){
-      note.textContent=save()?'그림을 저장했습니다.':'저장 공간을 확인해 주세요.'
+      note.textContent=t(save()?'그림을 저장했습니다.':'저장 공간을 확인해 주세요.')
       return
     }
     busy=true
-    note.textContent='보내는 중…'
+    note.textContent=t('보내는 중…')
     try{
       await request({action:'send',ink:strokes.map(([, ...points])=>[0,...points])})
       stat('letter_sent')
       if(festive())ctx.drawImage(stamp,420,10,82,82)
       strokes=[];save();dialog.close();fly(paper)
       remember('그림 편지 · 검토 대기')
-    }catch(e){note.textContent=e instanceof Error&&e.message.startsWith('잠시')?e.message:'지금은 편지를 보낼 수 없어요 · 그림은 남아 있으니 나중에 다시 보내 주세요.'}
+    }catch(e){note.textContent=t(e instanceof Error&&e.message.startsWith('잠시')?e.message:'지금은 편지를 보낼 수 없어요 · 그림은 남아 있으니 나중에 다시 보내 주세요.')}
     finally{busy=false}
   },true)
 }
@@ -128,11 +130,11 @@ function envelope(){
   paper.hidden=true
   actions.replaceChildren()
   if(!letter){compose();return}
-  note.textContent='다른 여행자가 그린 편지 한 장이 도착했습니다.'
+  note.textContent=t('다른 여행자가 그린 편지 한 장이 도착했습니다.')
   action('그림 열기',()=>{
     paper.hidden=false
     paint(incoming)
-    note.textContent='어느 여행자로부터'
+    note.textContent=t('어느 여행자로부터')
     actions.replaceChildren()
     action('다음 사람에게 쓰기',()=>{letter='';compose()},true)
   })
@@ -152,7 +154,7 @@ export async function openPost(arrival:boolean,send:(drawing:HTMLCanvasElement)=
   if(!document.documentElement.hasAttribute('data-post')){compose();return}
   if(!letter&&(arrival||!discovered||!online)){
     busy=true
-    note.textContent='편지 확인 중…'
+    note.textContent=t('편지 확인 중…')
     paper.hidden=true
     actions.replaceChildren()
     try{

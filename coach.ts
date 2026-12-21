@@ -1,3 +1,4 @@
+import {t} from './i18n'
 // Guided tours: a card that walks through the controls, lighting up the buttons or areas each step
 // talks about. Shown once on first visit and on the first visit to the keepsake box, and on request.
 // A target is a page element, a screen area (for things drawn in 3D), or a list lit as one frame.
@@ -15,7 +16,7 @@ box.innerHTML=`<svg class="shade" aria-hidden="true"><defs><mask id="coachHoles"
   <rect class="dim" width="100%" height="100%" mask="url(#coachHoles)"/><g class="rings"></g></svg>
 <div class="card" role="document">
   <div class="art" aria-hidden="true"></div><small></small><h3></h3><p></p>
-  <nav><button class="skip">건너뛰기</button><span></span><button class="back">이전</button><button class="next">다음</button></nav>
+  <nav><button class="skip">${t('건너뛰기')}</button><span></span><button class="back">${t('이전')}</button><button class="next">${t('다음')}</button></nav>
 </div>`
 document.body.append(box)
 const holes=box.querySelector('.holes')!,rings=box.querySelector('.rings')!
@@ -91,12 +92,12 @@ function show(i:number){
   at=i
   const step=steps[i]
   count.textContent=steps.length>1?(i+1)+' / '+steps.length:''
-  title.textContent=step.title
-  text.textContent=step.text
+  title.textContent=t(step.title)
+  text.textContent=t(step.text)
   art.innerHTML=step.icon||''
   art.hidden=!step.icon
   back.hidden=i===0
-  next.textContent=i===steps.length-1?(steps.length>1?'시작하기':'닫기'):'다음'
+  next.textContent=t(i===steps.length-1?(steps.length>1?'시작하기':'닫기'):'다음')
   skip.hidden=i===steps.length-1
   const first=groups().flat().find((t):t is Element=>t instanceof Element&&!!rect(t))
   if(first)first.scrollIntoView({block:'nearest'})

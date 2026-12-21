@@ -22,15 +22,20 @@ export type Api={
   rig:(e:Entry)=>void
   hurry:()=>void
   chase:()=>void
+  pose:(m:number)=>void
+  shower:()=>void
+  rainbow:()=>void
+  fireworks:()=>void
+  baby:()=>void
   moment:(text:string)=>void
 }
 
 const scenes:Record<Lane,string[]>={
   boat:['여객선','돛단배','컨테이너선','어선','오리배','해적선'],
   air:['여객기','UFO','열기구','유성우','현수막 비행기','철새들'],
-  sea:['돌고래 가족','고래','수평선의 문어','잠수함','상어','오리 가족']
+  sea:['돌고래 가족','고래','수평선의 문어','잠수함','상어','오리 가족','돌고래 떼']
 }
-const gestures:[Gesture,string][]=[['throw','먹이 던지기'],['look','둘러보기'],['pour','봉지 쏟기'],['hand','손으로 주기'],['bag','봉지 흔들기'],['tools','도구 버튼'],['cast','낚싯대 던지기'],['hook','챔질'],['refill','봉지 다시 받기'],['prop','소품 탭']]
+const gestures:[Gesture,string][]=[['throw','먹이 던지기'],['look','둘러보기'],['pour','봉지 쏟기'],['hand','손으로 주기'],['bag','봉지 흔들기'],['tools','도구 버튼'],['cast','낚싯대 던지기'],['hook','챔질'],['refill','봉지 다시 받기'],['prop','소품 탭'],['pet','쓰다듬기'],['toy','선물 소품 꺼내기']]
 const snapshotKey='test-snapshot'
 
 const css=`
@@ -143,13 +148,24 @@ export function panel(api:Api){
         button('봉지 도둑',()=>{tool(0);api.theft()}),
         button('렌즈 빼꼼',api.peek),
         button('물고기 떼 점프',api.leap),
-        button('별똥별',api.meteor)
+        button('별똥별',api.meteor),
+        button('새우깡 비 (다음에 봉지 쏟을 때)',api.shower),
+        button('무지개',api.rainbow),
+        button('불꽃놀이',()=>{night();api.fireworks()})
       ),
       row(note('크리스마스 (테마를 바꾸고, 하늘은 밤이 될 때까지 기다려요)'),
         button('양말 선물',()=>{christmas();api.sock()}),
         button('산타 썰매',()=>{christmas();night();api.sky(0)}),
         button('오로라',()=>{christmas();night();api.sky(1)})
       )
+    ),
+    section('갈매기 동작',
+      row(note('난간에 앉은 갈매기가 바로 해요'),
+        button('한쪽 날개 펴기',()=>api.pose(6)),
+        button('끼룩 울기',()=>api.pose(7)),
+        button('깃털 털기',()=>api.pose(8)),
+        button('날아오르기',()=>api.pose(-1)),
+        button('아기 갈매기 부르기',api.baby))
     ),
     section('지나가는 것',
       ...(Object.keys(scenes) as Lane[]).map(lane=>row(

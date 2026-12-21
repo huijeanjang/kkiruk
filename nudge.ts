@@ -1,15 +1,21 @@
 import {count as stat} from './stats'
-// Wordless first-visit hints. A ghost fingertip acts out one gesture the player has not found yet,
-// once, then never again on this device. Trying a gesture yourself retires its hint for good.
-export type Gesture='throw'|'look'|'hand'|'bag'|'tools'|'cast'|'hook'|'refill'|'prop'|'pour'
-// [x, y] in viewport pixels, plus an optional travel for drags.
-export type Spot={x:number,y:number,dx?:number,dy?:number}
-type Plan={gesture:Gesture,after:number,spot:()=>Spot|null,urgent?:boolean}
+// Wordless hints. A ghost fingertip acts out one gesture the player has not found yet. Trying the
+// gesture retires its hint for good; an ignored hint comes back a few minutes later, a set number
+// of times in all on this device.
+export type Gesture='throw'|'look'|'hand'|'bag'|'tools'|'cast'|'hook'|'refill'|'prop'|'pour'|'pet'|'toy'
+// [x, y] in viewport pixels, plus an optional travel for drags. rub: back and forth along dx.
+export type Spot={x:number,y:number,dx?:number,dy?:number,rub?:boolean}
+// urgent: shows even while the player is busy. eager: skips the pause between hints.
+// times: how often it may show if ignored (default 2).
+type Plan={gesture:Gesture,after:number,spot:()=>Spot|null,urgent?:boolean,eager?:boolean,times?:number}
 
 const key='sea-tried'
 let tried:Partial<Record<Gesture,1>>={}
 try{tried=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
-const store=()=>{try{localStorage.setItem(key,JSON.stringify(tried))}catch{}}
+let shown:Partial<Record<Gesture,{n:number,at:number}>>={}
+try{shown=JSON.parse(localStorage.getItem('sea-hinted')||'{}')||{}}catch{}
+const store=()=>{try{localStorage.setItem(key,JSON.stringify(tried));localStorage.setItem('sea-hinted',JSON.stringify(shown))}catch{}}
+const again=4*60000
 
 const hint=document.createElement('div')
 hint.id='nudge'
@@ -18,7 +24,7 @@ hint.setAttribute('aria-hidden','true')
 hint.append(document.createElement('b'),document.createElement('i'))
 document.body.append(hint)
 
-const showFor=3.6,gap=18
+const showFor=3.6,gap=3
 let current:Gesture|null=null,until=0,lastShown=-gap
 
 function hide(){
@@ -38,8 +44,8 @@ document.addEventListener('pointerdown',()=>{if(current)hide()},true)
 
 // Test panel: forget that a gesture (or every gesture) was tried, so its hint can play again.
 export function replay(g?:Gesture){
-  if(g)delete tried[g]
-  else tried={}
+  if(g){delete tried[g];delete shown[g]}
+  else{tried={};shown={}}
   store()
   hide()
   lastShown=-gap
@@ -55,17 +61,19 @@ export function nudges(plans:Plan[]){
     }
     for(const plan of plans){
       if(tried[plan.gesture]||time<plan.after)continue
-      if(!plan.urgent&&(!quiet||time-lastShown<gap))continue
+      const past=shown[plan.gesture]
+      if(past&&(past.n>=(plan.times??2)||Date.now()-past.at<again))continue
+      if(!plan.urgent&&(!quiet||!plan.eager&&time-lastShown<gap))continue
       const spot=plan.spot()
       if(!spot)continue
       current=plan.gesture
       stat('hint_'+plan.gesture)
       until=time+showFor
       lastShown=time
-      // Seen once is enough; it will not come back even if the player ignores it.
-      tried[plan.gesture]=1
+      shown[plan.gesture]={n:(past?.n??0)+1,at:Date.now()}
       store()
-      hint.classList.toggle('move',!!(spot.dx||spot.dy))
+      hint.classList.toggle('rub',!!spot.rub)
+      hint.classList.toggle('move',!spot.rub&&!!(spot.dx||spot.dy))
       place(spot)
       hint.hidden=false
       // Restart the animation from its first frame.

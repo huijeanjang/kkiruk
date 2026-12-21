@@ -153,6 +153,11 @@ export function sea(scene:T.Scene){
     const evening=blend(sunAngle(oldH),sunAngle(h))
     const night=blend(T.MathUtils.smoothstep(Math.abs(oldH-12),6,8),T.MathUtils.smoothstep(Math.abs(h-12),6,8))
     const overcast=.94*(1-weight('clear'))-.27*weight('cloud')
+    // The gulls read these to hunch in the rain and puff up in the snow.
+    scene.userData.rain=weight('rain')
+    scene.userData.snow=weight('snow')
+    scene.userData.cloud=weight('cloud')
+    scene.userData.daylight=(1-evening)*(1-night)
     scene.userData.darkness=Math.max(night,.55*evening,.37*overcast)
     const dawn=blend(oldH<12?sunAngle(oldH):0,h<12?sunAngle(h):0)
     const day=(1-evening)*(1-night)*(1-overcast)

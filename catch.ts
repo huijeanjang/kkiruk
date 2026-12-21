@@ -20,8 +20,8 @@ export const pools:Entry[][]=[
  ['왼쪽 장화','boot',0xf5af24,28],['김 빠진 캔','can',0xd74244,13],['구명환','ring',0xf25531,62],['바다에 빠진 키보드','keys',0x385588,44],
  ['메시지가 든 병','bottle',0x56ba95,23],['바퀴 빠진 카트','cart',0x89a3a9,91],['고무 오리','duck',0xf6c529,15],['짝 잃은 슬리퍼','sandal',0xec7da6,29]
 ],[
- ['세이브 포인트 부표','save',0x58dbbc,65],['수압에 눌린 보물상자','chest',0xb27032,73],['잠수왕의 왕관','crown',0xffc528,24],['작동하는 바다 포털','portal',0x7761e7,131],
- ['심해용 조이스틱','stick',0xe93d36,25],['다음 판 입장권','ticket',0xfece68,11],['선장의 비상용 닻','anchor',0x516275,104],['낚싯줄을 낚은 낚싯대','rod',0x905f49,155],['크리스마스 선물','present',0xd92e31,32],['한쪽짜리 크리스마스 양말','sock',0xdd4431,38]
+ ['방수 카메라','save',0xf6c637,14],['보물상자','chest',0xb27032,73],['왕관','crown',0xffc528,24],['작동하는 바다 포털','portal',0x7761e7,131],
+ ['조이스틱','stick',0xe93d36,25],['티켓','ticket',0xfece68,11],['닻','anchor',0x516275,104],['낚싯줄을 낚은 낚싯대','rod',0x905f49,155],['크리스마스 선물','present',0xd92e31,32],['한쪽짜리 크리스마스 양말','sock',0xdd4431,38]
 ]]
 export const tiers=['물고기','바다 생물','표류물','바다의 별난 물건']
 export function draw(){
@@ -140,10 +140,20 @@ export function specimen(entry:Entry){
       bar(navy,0,.26,.32,.045)
       if(type==='bottle'){bar(c,0,.31,.12,.21);bar(yellow,0,.42,.14,.04)}
       break
-    case 'ring':case 'portal':case 'save':
+    case 'ring':case 'portal':
       arms(16,.274,.094,.12)
       if(type==='ring')arms(4,.275,.106,.094,white)
-      else {ball(type==='save'?white:0x5033ba,0,0,.18,.18);bar(yellow,0,0,.125,.125,.785,.156)}
+      else {ball(0x5033ba,0,0,.18,.18);bar(yellow,0,0,.125,.125,.785,.156)}
+      break
+    // A yellow waterproof disposable camera: lens, viewfinder, flash and shutter button.
+    case 'save':
+      bar(c,0,0,.6,.38)
+      bar(navy,0,-.14,.6,.07)
+      ball(navy,.08,.01,.2,.2)
+      ball(0x5f8fb0,.08,.01,.11,.11,.02)
+      bar(white,-.19,.1,.13,.08)
+      bar(navy,.2,.12,.09,.07)
+      bar(0xe34434,-.17,.21,.1,.05)
       break
     case 'keys':case 'ticket':
       bar(c,0,0,.78,.36)

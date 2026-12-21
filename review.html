@@ -12,13 +12,14 @@ button{flex:1;padding:14px 0;border:0;background:#ddd7c9;border-radius:5px;color
 #album button:hover canvas,#album button:focus-visible canvas{border-color:#156255}
 #album small{display:block;padding:3px 0 0;font-weight:normal;color:#5d7380;font-size:12px}
 #albumNote{color:#5d7380}
+#pages{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}#pages button{min-width:38px;padding:6px 8px}#pages button[aria-current]{background:#156255;color:white;opacity:1}
 dialog{width:min(92vw,512px);border:0;border-radius:8px;background:#fff9eb;color:inherit;padding:16px}
 dialog::backdrop{background:#07151d99}
 dialog p{margin:0 0 10px}
 </style>
 <h1>그림 편지 검토 <a id="stats" href="/stats" style="font-size:15px;color:#156255">지표 보기</a> <a id="test" href="/?test" style="font-size:15px;color:#156255">게임 테스트</a></h1><p id="status"></p><canvas id="pending" width="512" height="512"></canvas>
 <nav><button id="reject">반려 · 삭제</button><button id="next">새로고침</button><button id="approve">승인</button></nav>
-<h2>승인된 그림 앨범</h2><p id="albumNote"></p><div id="album"></div>
+<h2>승인된 그림 앨범</h2><p id="albumNote"></p><div id="album"></div><nav id="pages"></nav>
 <dialog id="viewer">
   <p id="detail"></p><canvas width="512" height="512"></canvas>
   <nav><button id="remove">삭제</button><button id="unapprove">승인 취소</button><button id="close">닫기</button></nav>
@@ -34,9 +35,9 @@ const label=document.querySelector('#status'),buttons=document.querySelectorAll(
 const viewer=document.querySelector('#viewer'),big=viewer.querySelector('canvas').getContext('2d')
 const album=document.querySelector('#album'),albumNote=document.querySelector('#albumNote')
 const when=t=>new Date(t).toLocaleString('ko-KR')
-let id=''
-async function call(action,target=''){
-  const r=await fetch('/'+action+(target?'/'+target:''),{method:'POST',headers:{Authorization:'Bearer '+token}})
+let id='',albumPage=0
+async function call(action,target='',page){
+  const r=await fetch('/'+action+(target?'/'+target:'')+(page?'?page='+page:''),{method:'POST',headers:{Authorization:'Bearer '+token}})
   if(!r.ok)throw Error()
   return r.json()
 }
@@ -66,15 +67,28 @@ async function review(action,target=id){
     id=row?.id||''
     label.textContent=n?'대기 '+n+'장 · '+when(row.created):'대기 중인 그림이 없습니다.'
     draw(ctx,row?JSON.parse(row.ink):[],512)
-    if(action==='approve')showAlbum('album')
+    if(action==='approve')showAlbum('album',undefined,albumPage)
   }catch{id='';label.textContent='검토 창에 표시된 주소로 다시 접속하세요.'}
   buttons.forEach(b=>b.disabled=!id&&b.id!=='next')
 }
-async function showAlbum(action,target){
+async function showAlbum(action,target,page=0){
   try{
-    const {letters}=await call(action,target)
+    const {letters,total,size}=await call(action,target,page)
+    const pages=Math.max(1,Math.ceil(total/size))
+    // A delete can empty the last page: step back to the new last one.
+    if(!letters.length&&page>0)return showAlbum('album',undefined,Math.min(page-1,pages-1))
+    albumPage=page
     album.replaceChildren()
-    albumNote.textContent=letters.length?'최근 7일 동안 승인된 그림 '+letters.length+'장 · 눌러서 크게 보기':'승인된 그림이 없습니다.'
+    albumNote.textContent=total?'최근 7일 동안 승인된 그림 '+total+'장 · '+(page*size+1)+'–'+(page*size+letters.length)+'번째 · 눌러서 크게 보기':'승인된 그림이 없습니다.'
+    const pager=document.querySelector('#pages')
+    pager.replaceChildren()
+    if(pages>1)for(let i=0;i<pages;i++){
+      const b=document.createElement('button')
+      b.textContent=i+1
+      if(i===page)b.setAttribute('aria-current','page')
+      b.onclick=()=>showAlbum('album',undefined,i).then(()=>album.scrollIntoView({block:'start'}))
+      pager.append(b)
+    }
     for(const letter of letters){
       const ink=JSON.parse(letter.ink)
       const card=document.createElement('button'),thumb=document.createElement('canvas'),info=document.createElement('small')
@@ -94,7 +108,7 @@ function inspect(letter,ink){
   const act=async(action,question)=>{
     if(!confirm(question))return
     viewer.querySelectorAll('button').forEach(b=>b.disabled=true)
-    await showAlbum(action,letter.id)
+    await showAlbum(action,letter.id,albumPage)
     viewer.querySelectorAll('button').forEach(b=>b.disabled=false)
     viewer.close()
     if(action==='unapprove')review('next')

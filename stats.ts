@@ -37,8 +37,12 @@ if(enabled){
   let sent='',sentAt=0
   const post=(body:object)=>fetch('/post',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{})
   void post({action:'visit',session,visitor:visitor.value,fresh:visitor.fresh,mobile})
-  addEventListener('error',e=>{count('error');error||=String(e.message||'').slice(0,160)})
-  addEventListener('unhandledrejection',e=>{count('error');error||=String(e.reason?.message||e.reason||'').slice(0,160)})
+  // Errors from outside the game: an in-app browser's bridge to its host app ("Java object is gone"),
+  // and scripts from other origins that the browser hides as "Script error.". Neither is ours to fix.
+  const foreign=(message:string)=>/Java object is gone|^Script error\.?$/.test(message)
+  const failed=(message:string)=>{if(foreign(message))return;count('error');error||=message.slice(0,160)}
+  addEventListener('error',e=>failed(String(e.message||'')))
+  addEventListener('unhandledrejection',e=>failed(String(e.reason?.message||e.reason||'')))
   // Settings in use when the visit ends, counted as one each so the page can compare choices.
   const choices=()=>{
     const out:Record<string,number>={}
