@@ -2,9 +2,10 @@ import {table} from './lang'
 // Korean is the source language: every string in the code is written in Korean and doubles as its
 // own lookup key. Other languages read their text from the table in lang.ts, falling back to Korean.
 // Saved data (catch names, memo titles) stays in Korean and is translated only when shown.
-export type Lang='ko'|'en'|'ja'|'zh'
-export const languages:[Lang,string][]=[['ko','한국어'],['en','English'],['ja','日本語'],['zh','简体中文']]
-const column={en:0,ja:1,zh:2} as const
+// zh is Simplified Chinese (mainland); zh-Hant is Traditional Chinese with Taiwan wording.
+export type Lang='ko'|'en'|'ja'|'zh'|'zh-Hant'
+export const languages:[Lang,string][]=[['ko','한국어'],['en','English'],['ja','日本語'],['zh','简体中文'],['zh-Hant','繁體中文']]
+const column={en:0,ja:1,zh:2,'zh-Hant':3} as const
 
 function pick():Lang{
   const known=languages.map(([code])=>code) as string[]
@@ -12,13 +13,17 @@ function pick():Lang{
   try{saved=localStorage.getItem('sea-lang')||''}catch{}
   const asked=new URLSearchParams(location.search).get('lang')
   for(const code of [asked,saved,...(navigator.languages||[navigator.language])]){
-    const short=(code||'').toLowerCase().slice(0,2)
+    const full=(code||'').toLowerCase()
+    if(known.includes(code||''))return code as Lang
+    // Taiwan, Hong Kong and Macau, or any script tag saying Traditional.
+    if(full.startsWith('zh')&&/hant|tw|hk|mo/.test(full))return 'zh-Hant'
+    const short=full.slice(0,2)
     if(known.includes(short))return short as Lang
   }
   return 'en'
 }
 export const lang=pick()
-export const locale={ko:'ko-KR',en:'en-US',ja:'ja-JP',zh:'zh-CN'}[lang]
+export const locale={ko:'ko-KR',en:'en-US',ja:'ja-JP',zh:'zh-CN','zh-Hant':'zh-TW'}[lang]
 const words:Record<string,string>={}
 if(lang!=='ko')for(const key in table){const text=table[key][column[lang]];if(text)words[key]=text}
 
