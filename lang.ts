@@ -363,6 +363,7 @@ export const table:Record<string,[string,string,string,string]>={
   '복어가 부풀자 화들짝!':['The puffer puffed up. Yikes!','フグが膨らんでびっくり！','河豚一鼓起来，吓了一跳！','河豚一鼓起來，嚇了一跳！'],
   '밤바다 위 별똥별':['Shooting star over the night sea','夜の海に流れ星','夜海上的流星','夜海上的流星'],
   '그림 편지 · 검토 대기':['Drawn letter · awaiting review','絵手紙・確認待ち','手绘信 · 等待审核','手繪信 · 等待審核'],
+  '극제비갈매기가 성게를 들고 날아갔다':['An Arctic tern flew by carrying a sea urchin','キョクアジサシがウニを持って飛んでいった','北极燕鸥抓着海胆飞过去了','北極燕鷗抓著海膽飛過去了'],
   '멀리서 터진 불꽃놀이':['Fireworks far away','遠くで上がった花火','远处绽放的烟花','遠處綻放的煙花'],
   '겨울 바다의 오로라':['Aurora over the winter sea','冬の海のオーロラ','冬日海上的极光','冬日海上的極光'],
   '산타 썰매를 끄는 여섯 갈매기':["Six gulls pulling Santa's sleigh",'サンタのソリを引く6羽のカモメ','拉圣诞雪橇的六只海鸥','拉聖誕雪橇的六隻海鷗'],

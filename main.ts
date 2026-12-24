@@ -7,6 +7,7 @@ import {specimen,pools,type Entry} from './catch'
 import {photos} from './photo'
 import {encounters} from './events'
 import {skyshow} from './skyshow'
+import {urchinTern} from './tern'
 import {fishing} from './fishing'
 import {equipment} from './settings'
 import {bittenBread,choose} from './model'
@@ -2038,6 +2039,7 @@ const skies=skyshow(scene,()=>{
   for(const b of birds)if(b.root.visible&&b.mode==='rail'&&b.i!==balanced)change(b,'fly',8)
   setTimeout(()=>audio('call'),250)
 })
+const tern=urchinTern(scene)
 // A brown first-year chick now and then tags along after one parent: it lands clumsily beside
 // it, begs with quick little bobs and flaps hard to keep up when the parent takes off.
 const baby=gull(99,true)
@@ -2587,6 +2589,7 @@ function update(dt:number){
   }
   animateSea(time)
   skies(time)
+  tern(time,dialog.open||finder.active)
   leap()
   for(const f of food){
     if(f.pending){
@@ -2646,6 +2649,7 @@ if(testing)void admin().then(ok=>ok?import('./debug'):undefined).then(m=>m?.pane
   shower:()=>{forceShower=true},
   rainbow:()=>skies.rainbow(time),
   fireworks:()=>skies.fireworks(),
+  tern:()=>tern.cue(),
   baby:()=>{young.forced=true;young.due=0},
   pose:(m:number)=>{
     const b=birds.find(a=>a.root.visible&&a.mode==='rail'&&a.settled&&a.i!==balanced)

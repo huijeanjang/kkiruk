@@ -26,6 +26,7 @@ export type Api={
   shower:()=>void
   rainbow:()=>void
   fireworks:()=>void
+  tern:()=>void
   baby:()=>void
   moment:(text:string)=>void
 }
@@ -151,7 +152,8 @@ export function panel(api:Api){
         button('별똥별',api.meteor),
         button('새우깡 비 (다음에 봉지 쏟을 때)',api.shower),
         button('무지개',api.rainbow),
-        button('불꽃놀이',()=>{night();api.fireworks()})
+        button('불꽃놀이',()=>{night();api.fireworks()}),
+        button('성게 든 극제비갈매기',api.tern)
       ),
       row(note('크리스마스 (테마를 바꾸고, 하늘은 밤이 될 때까지 기다려요)'),
         button('양말 선물',()=>{christmas();api.sock()}),

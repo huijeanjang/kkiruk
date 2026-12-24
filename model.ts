@@ -28,7 +28,8 @@ const white=0xfffef7,ink=0x233448
 // Stable across visits; the second and third cohorts use different permutations.
 const habits=['watch','retreat','yield','rush','doze','follow','preen'] as const
 // young: a first-year chick, mottled brown with a dark bill.
-export function gull(i:number,young=false){
+// streak: a red stripe down the left cheek.
+export function gull(i:number,young=false,streak=false){
   const coat=young?0xc4b09a:white,dark=young?0x5c4c3e:ink
   const habit=habits[(i+Math.floor(i/12)*2)%7]
   const band=[0x00b6bf,0x8d6ec3,0xf3bc38,0xe64f47,0x5797e3,0x87bc56,0xec8aa1][habits.indexOf(habit)]
@@ -69,6 +70,14 @@ export function gull(i:number,young=false){
   }
   if(!young&&i%13===10)box(head,0x28788c,.317,.054,.116,0,-.038,-.04)
   poly(head,young?0x3b3532:[0xffae14,0xf5931f,0xffc62b][i%3],[[-.075,.045,.305],[.075,.045,.305],[0,-.05,.3],[0,-.024,.63]],[[0,1,3],[1,2,3],[2,0,3]])
+  if(streak){
+    // Follows the cheek from the crown to the jaw, just behind the eye.
+    const at=(z:number,lift=.007):Point[]=>{
+      const k=(z+.08)/.256,w=.167-.016*k,y=.035*k,h=.105+.023*k
+      return [[w*.52+lift,y+h+lift,z],[w+lift,y,z],[w*.3+lift,y-h*.7-lift,z]]
+    }
+    poly(head,0xe02f2f,[...at(.095),...at(.143)],[[0,1,4,3],[1,2,5,4]])
+  }
   const wings=[-1,1].map(s=>{
     const eye=box(head,0x16171d,.039,.041,.04,s*.119,.062,.22)
     const leg=new T.Group()
