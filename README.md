@@ -1,3 +1,7 @@
+<p align="center">
+  <img width="600" alt="던져 준 새우깡을 낚아채는 갈매기" src="https://github.com/user-attachments/assets/c8577d80-b445-42a1-9a4a-e0fff2a99ea8" />
+</p>
+
 # 끼룩
 
 바다 난간에 앉은 갈매기들과 노는 작은 웹 게임입니다. 새우깡을 던지고, 낚시를 하고, 바다를 구경하다 가면 됩니다.
