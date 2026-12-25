@@ -2,10 +2,10 @@ import {christmas,accessory,parcel,railSurface} from './winter'
 import {festive} from './settings'
 import {followViewport,innerWidth,innerHeight,left as vx,top as vy} from './viewport'
 import {openPost} from './post'
-import {snowGlobe,swirl} from './globe'
+import {snowGlobe,globeShelf} from './globe'
 import {wonders} from './wonders'
 import {sway} from './creatures'
-import {finds,globe,takeFind,spendFind,day,feed,returning,favorite,known,nickname,visits,remember,festiveLoot,everydayLoot,petted} from './travel'
+import {finds,globe,displayGlobe,takeFind,spendFind,day,feed,returning,favorite,known,nickname,visits,remember,festiveLoot,everydayLoot,petted} from './travel'
 import {friends} from './friends'
 import {specimen,pools,type Entry} from './catch'
 import {photos} from './photo'
@@ -1491,7 +1491,7 @@ if(known.crown>=0)wear(known.crown)
 const shellBase=new V()
 let duckStart=0,lastTouch=-10,signal=0
 // Props that answer a tap. propHit marks the one big moment (pop, drop, cast, punch); -10 before it.
-const tappable=['globe','duck','stick','keys','save','cart','can','anchor','ticket']
+const tappable=['duck','stick','keys','save','cart','can','anchor','ticket']
 let propTaps=0,propHit=-10,dropped=false,jolt=-10
 const propFrom=new V(),propLand=new V(),dropV=new V()
 // A fizz of small spray bits rising from a point; power scales speed and spread.
@@ -1509,8 +1509,9 @@ function startle(){
   for(const b of birds)if(b.root.visible&&b.mode==='rail'&&b.i!==balanced)change(b,'fly',6)
 }
 let flurryUntil=-1
+const shelf=globeShelf(scene,camera)
 function shakeGlobe(){
-  lastTouch=time
+  shelf.shake(time)
   flurryUntil=time+13
   audio('bells')
 }
@@ -1545,6 +1546,7 @@ function snap(){
 }
 function touchProp(x:number,y:number){
   if(rod.inspect()==='idle'&&marvels.tap(x,y,time)){done('prop');return true}
+  if(rod.inspect()==='idle'&&shelf.hit(x,y,innerWidth,innerHeight)){shakeGlobe();done('prop');return true}
   if(!prop.visible||!tappable.includes(propType)||rod.inspect()!=='idle')return false
   // Finished props let the tap through to the usual throw.
   if(propHit>=0&&['can','anchor','ticket'].includes(propType))return false
@@ -1584,8 +1586,6 @@ function touchProp(x:number,y:number){
     // Thrown clear of the hull so the splash shows beyond the rail.
     dropV.set(0,1.7,-4.6)
     audio('rustle')
-  }else if(propType==='globe'){
-    shakeGlobe()
   }else if(propType==='ticket'){
     propHit=time
     box(prop.children[0],0x1d2a38,.07,.07,.075,.3,.08,0)
@@ -1611,7 +1611,7 @@ function place(entry:Entry){
   prop.removeFromParent()
   scene.add(prop)
   prop.clear()
-  prop.add(type==='urchin'?spinyUrchin():type==='globe'?snowGlobe():specimen(entry))
+  prop.add(type==='urchin'?spinyUrchin():specimen(entry))
   propName=entry[0]
   propType=type
   propAt=time
@@ -1668,12 +1668,12 @@ function place(entry:Entry){
   if(type==='save'){explain('카메라를 누르면 한 장 더 찍는다');pose();return}
   if(type==='stick'){explain('레버 왼쪽이나 오른쪽을 탭할 수 있다');signal=1;lastTouch=time}
   if(type==='shell'){shellBase.copy(prop.position);audio('surf')}
-  if(type==='globe'){shakeGlobe();remember('스노우볼을 흔들자 바다에도 눈이 내렸다',1.6);return}
   if(propType)remember(ko('{x} 꺼내기',{x:entry[0]}),.44)
 }
 function playWithProps(){
   const flurry:number=scene.userData.flurry??0
   scene.userData.flurry=time<flurryUntil?Math.min(1,flurry+frameStep/1.6):Math.max(0,flurry-frameStep/4)
+  shelf.update(time,known.globeOut&&!!known.finds[globe])
   marvels.update(time)
   snap()
   if(!propType)return
@@ -1694,14 +1694,6 @@ function playWithProps(){
   }
   if(propType==='keys'){
     prop.children[0].children.slice(1).forEach((key,i)=>key.position.z=.058+(i%8===signal?.08*pulse:0))
-    return
-  }
-  // Lifted, shaken, set down again; the flakes inside keep falling for a while.
-  if(propType==='globe'){
-    const u=time-lastTouch,up=T.MathUtils.smoothstep(u,0,.2)*(1-T.MathUtils.smoothstep(u,.85,1.15))
-    prop.position.set(propFrom.x+.05*up*Math.sin(u*27),propFrom.y+.2*up,propFrom.z)
-    prop.rotation.z=.34*up*Math.sin(u*27+.6)
-    swirl(prop.children[0],u)
     return
   }
   if(propType==='stick'){
@@ -2054,18 +2046,23 @@ function clearToy(i?:number){
 }
 function playFind(index:number){
   if(!known.finds[index]||!trinkets[index])return
+  // An ornament: the box takes it out and puts it away.
+  if(index===globe){
+    dialog.close()
+    displayGlobe(!known.globeOut)
+    done('toy')
+    if(!known.globeOut){audio('rustle');return}
+    stat('toy')
+    shakeGlobe()
+    remember('스노우볼을 흔들자 바다에도 눈이 내렸다',1.6)
+    return
+  }
   if(kind===3&&rod.inspect()!=='idle'){
     dialog.close()
     explain('낚시를 마치면 꺼낼 수 있다')
     return
   }
   dialog.close()
-  if(index===globe){
-    stat('toy')
-    done('toy')
-    place(['스노우볼','globe',0xffffff,12])
-    return
-  }
   if(index===4){
     if(bag.classList.contains('clipped')){explain('이미 집게가 꽂혀 있다');return}
     if(kind===3)document.querySelector<HTMLButtonElement>('#items button')!.click()
@@ -2778,7 +2775,7 @@ const hints=nudges([
   {gesture:'tools',after:0,spot:()=>(tosses>=25||time>100)&&kind!==3?centre(document.getElementById('tools')!):null},
   {gesture:'cast',after:0,spot:()=>kind===3&&rod.inspect()==='idle'&&time-rodSince>6?{x:innerWidth*.5,y:innerHeight*.38}:null},
   // Something set on the rail does a little trick when tapped; point at it soon after it lands.
-  {gesture:'prop',after:0,eager:true,times:3,spot:()=>marvels.spot()?onScreen(marvels.spot()!):prop.visible&&tappable.includes(propType)&&propHit<0&&time-propAt>2.5?onScreen(prop.getWorldPosition(new V())):null},
+  {gesture:'prop',after:0,eager:true,times:3,spot:()=>marvels.spot()?onScreen(marvels.spot()!):known.globeOut&&time-shelf.since>2.5&&time-shelf.since<20?onScreen(shelf.at()):prop.visible&&tappable.includes(propType)&&propHit<0&&time-propAt>2.5?onScreen(prop.getWorldPosition(new V())):null},
   // Once the box holds a keepsake, point at it; a gull flies in if none is on the rail.
   {gesture:'toy',after:0,spot:()=>!errand&&!plays.length&&finds.some((_,i)=>known.finds[i])?centre(document.getElementById('journal')!):null},
   {gesture:'hook',after:0,urgent:true,times:3,spot:()=>kind===3&&rod.inspect()==='bite'?onScreen(rod.gear[2].getWorldPosition(new V())):null}

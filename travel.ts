@@ -37,7 +37,8 @@ export const finds=[
 ]
 // Christmas keepsakes: what a present or a full sock holds.
 export const festiveFinds=[11,12,13,14,15,16,17]
-// Only the present fished from the sea can hold it. There is one, and it is never used up.
+// Only the present fished from the sea can hold it. There is one, and it is never used up:
+// it stands on its shelf until the player puts it away.
 export const globe=26
 // Everyday keepsakes, and the one each season adds now and then while it lasts.
 export const everydayFinds=[0,1,2,3,4,5,6,7,8,9,10,18,19,20,21]
@@ -55,7 +56,7 @@ export function everydayLoot(){
   return everydayFinds[Math.floor(Math.random()*everydayFinds.length)]
 }
 const gems=[{name:"달빛 진주",color:0xffe3a1},{name:"산호 진주",color:0xff8473},{name:"파도 진주",color:0x6adeff}]
-const data={sorted:Array<number>(finds.length).fill(0),finds:Array<number>(finds.length).fill(0),pearls:[0,0,0],visits:0,fed:Array<number>(36).fill(0),favorites:Array<number>(36).fill(-1),friend:-1,history:[] as Moment[],thefts:0,fishLost:0,last:'',best:0,crown:-1,seen:{} as Record<string,number>,lastPhoto:0,pets:Array<number>(36).fill(0),names:{} as Record<number,string>}
+const data={sorted:Array<number>(finds.length).fill(0),finds:Array<number>(finds.length).fill(0),pearls:[0,0,0],visits:0,fed:Array<number>(36).fill(0),favorites:Array<number>(36).fill(-1),friend:-1,history:[] as Moment[],thefts:0,fishLost:0,last:'',best:0,crown:-1,globeOut:false,seen:{} as Record<string,number>,lastPhoto:0,pets:Array<number>(36).fill(0),names:{} as Record<number,string>}
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
 data.finds=finds.map((_,i)=>data.finds[i]||0)
 // Forget repeat-guards older than two days so the map stays small.
@@ -231,6 +232,10 @@ export function takeFind(i:number){
   data.finds[i]++
   save()
 }
+export function displayGlobe(on:boolean){
+  data.globeOut=on
+  save()
+}
 export function spendFind(i:number){
   if(!data.finds[i])return false
   data.finds[i]--
@@ -241,6 +246,7 @@ document.getElementById('discard')!.onclick=()=>{
   if(!confirm(t('소품함의 선물과 진주를 모두 버릴까요? 되돌릴 수 없습니다.')))return
   data.finds.fill(0)
   data.pearls.fill(0)
+  data.globeOut=false
   save()
   journal()
 }
@@ -276,6 +282,7 @@ export function journal(){
     item.dataset.find=String(i)
     item.style.setProperty('--ink','#'+color.toString(16))
     item.textContent=word(name)+(data.finds[i]>1?' × '+data.finds[i]:'')
+    if(i===globe)item.setAttribute('aria-pressed',String(data.globeOut))
     tray.append(item)
   })
   gems.forEach(({name,color},i)=>{

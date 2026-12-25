@@ -26,7 +26,7 @@ const script=await (await fetch(home+'main.ts')).text()
 await Promise.all([...script.matchAll(/from "\/([^"]+)"/g)].map(m=>fetch(home+m[1]).then(r=>r.text())))
 
 // The game's insides, handed to the page only while testing.
-const inside=';window.__game={rod,birds,food,known,set speed(v){speed=v},get time(){return time}};'
+const inside=';window.__game={rod,birds,food,known,shelf,scene,camera,set speed(v){speed=v},get time(){return time}};'
 const seen=Object.fromEntries(['sea-intro','sea-intro-pet','sea-intro-box','sea-intro-journal','sea-intro-log'].map(k=>[k,'1']))
 const calm={...seen,'sea-lang':'ko','sea-hour':'12','sea-weather':'clear','sea-theme':'normal','sea-sound':'off'}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
@@ -137,6 +137,23 @@ const scenes={
     const finds=await p.evaluate(()=>[...document.querySelectorAll('#test .item')].filter(i=>[...i.querySelectorAll('button')].some(b=>b.textContent==='놀기')).map(i=>i.querySelector('b').textContent))
     assert(finds.length>20,'선물품 목록이 비었다')
     for(const f of finds){await panel(p,'선물품','놀기',f);await later(p,.6);await shut(p)}
+  }],
+  globe:['스노우볼을 놓아두고 흔들고 치우기','',{...calm,'kkikkiruk-travel-1':JSON.stringify({finds:[...Array(26).fill(0),1]})},async p=>{
+    const pick=()=>p.evaluate(()=>{document.querySelector('#journal').click();document.querySelector('[data-find="26"]').click()})
+    const out=()=>p.evaluate(()=>{const d=JSON.parse(localStorage['kkikkiruk-travel-1']);return d.globeOut&&d.finds[26]===1&&__game.shelf.on})
+    await pick()
+    await later(p,24)
+    assert(await out(),'스노우볼이 사라졌다')
+    const at=await p.evaluate(()=>{const c=__game.shelf.at().project(__game.camera);return [(1+c.x)/2*innerWidth,(1-c.y)/2*innerHeight]})
+    await p.mouse.click(...at)
+    await later(p,1)
+    assert(await p.evaluate(()=>__game.scene.userData.flurry>0),'눌러도 눈이 오지 않는다')
+    await p.reload()
+    await p.waitForFunction(()=>window.__game?.time>.6)
+    assert(await out(),'새로고침 뒤 스노우볼이 없다')
+    await pick()
+    await later(p,.5)
+    assert(await p.evaluate(()=>!__game.shelf.on&&JSON.parse(localStorage['kkikkiruk-travel-1']).finds[26]===1),'치워지지 않거나 소품함에서 없어졌다')
   }],
   events:['이벤트와 지나가는 것 모두 불러 보기','?test',calm,async p=>{
     const all=await p.evaluate(()=>[...document.querySelectorAll('#test .sheet details')].filter(s=>/^(이벤트|지나가는 것|갈매기 동작)/.test(s.textContent)).flatMap(s=>[...s.querySelectorAll('button')].map(b=>b.textContent)))
