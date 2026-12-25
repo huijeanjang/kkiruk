@@ -1,7 +1,7 @@
-import {count as stat} from './stats'
-import {festive} from './settings'
+import {count as stat} from '../base/stats'
+import {festive} from '../base/settings'
 import {remember} from './travel'
-import {t} from './i18n'
+import {t} from '../base/i18n'
 import {seen,markSeen} from './coach'
 import {showLetters} from './tours'
 

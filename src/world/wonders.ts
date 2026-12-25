@@ -1,9 +1,9 @@
 import * as T from 'three'
-import {pools,specimen,type Entry} from './catch'
-import {railRod,snarl} from './flotsam'
-import {remember} from './travel'
-import {ko} from './i18n'
-import {audio} from './sound'
+import {pools,specimen,type Entry} from '../fishing/catch'
+import {railRod,snarl} from '../models/flotsam'
+import {remember} from '../play/travel'
+import {ko} from '../base/i18n'
+import {audio} from '../base/sound'
 
 // The two oddities that act on their own once put out: a pair of sea portals that gulls fly
 // through, and the rod that fishes by itself from the rail.

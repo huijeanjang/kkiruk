@@ -341,7 +341,7 @@ export const table:Record<string,[string,string,string,string]>={
   '치즈':['Cheese','チーズ','芝士','起司'],
   '푸딩':['Pudding','プリン','布丁','布丁'],
   '강정':['Nougat','おこし','米花糖','米花糖'],
-  // Older nicknames, still in saved memos
+  // Original names. Some here and above are no longer given, but may still sit in saved memos
   '소금':['Salt','シオ','小盐','小鹽'],
   '파도':['Wave','ナミ','浪花','浪花'],
   '두리':['Duri','ドゥリ','嘟哩','嘟哩'],

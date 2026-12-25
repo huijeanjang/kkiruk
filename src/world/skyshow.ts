@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {conditions} from './settings'
-import {audio} from './sound'
-import {remember} from './travel'
+import {conditions} from '../base/settings'
+import {audio} from '../base/sound'
+import {remember} from '../play/travel'
 
 // Two rare sky moments: a rainbow when the rain clears in daylight, and far-off fireworks
 // on a clear night. onBoom lets the gulls react to the first burst of a show.

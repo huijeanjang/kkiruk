@@ -1,4 +1,4 @@
-import {count as stat} from './stats'
+import {count as stat} from '../base/stats'
 // Wordless hints. A ghost fingertip acts out one gesture the player has not found yet. Trying the
 // gesture retires its hint for good; an ignored hint comes back a few minutes later, a set number
 // of times in all on this device.

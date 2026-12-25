@@ -1,6 +1,6 @@
-import {count as stat} from './stats'
-import {vault} from './vault'
-import {t,ko,memo,word,locale} from './i18n'
+import {count as stat} from '../base/stats'
+import {vault} from '../base/vault'
+import {t,ko,memo,word,locale} from '../base/i18n'
 // src: '' (no photo), 'vault' (kept in IndexedDB under `at`), or a data URL where IndexedDB is unavailable.
 type Moment={title:string,at:number,src:string,tier?:'rare'|'normal'|'routine'}
 const key='kkikkiruk-travel-1'
@@ -102,10 +102,10 @@ export const returning=data.friend
 export const favorite=data.favorites[returning]
 export const visits=data.visits
 export const known=data
-// One snack each: Koreans name pets after food so that they live long. The captain (7) is hardtack;
-// the ones in winter hats and scarves (8, 10, 19, 23, 30) are winter street food.
-const names=['인절미','감자','누룽지','호두','땅콩','만두','젤리','건빵','호빵','두부','붕어빵','꿀떡',
-  '고구마','단무지','약과','식혜','깍두기','떡볶이','순대','어묵','홍시','대추','옥수수','호떡',
+// Eight of the first twelve keep their original names. The others are snacks: Koreans name pets after
+// food so that they live long. Those in winter hats and scarves (10, 19, 23, 30) are street food.
+const names=['소금','파도','누룽지','끼룩','땅콩','첨벙','조개','선장','홍시','모래','붕어빵','꿀떡',
+  '고구마','단무지','약과','식혜','깍두기','떡볶이','순대','어묵','인절미','대추','옥수수','호떡',
   '백설기','뻥튀기','달고나','계란빵','꽈배기','수제비','군밤','버터','참깨','치즈','푸딩','강정']
 // The name the player gave, or the one it came with.
 export const nickname=(i:number)=>data.names[i]||names[i]

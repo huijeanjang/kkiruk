@@ -1,12 +1,12 @@
 import * as T from 'three'
-import {box,snack} from './model'
+import {box,snack} from '../models/model'
 import {pools,specimen,lies} from './catch'
-import {sway} from './creatures'
+import {sway} from '../models/creatures'
 import {goldenRod} from './fishingFX'
-import {audio} from './sound'
-import {remember} from './travel'
-import {count as stat} from './stats'
-import {nightfall} from './settings'
+import {audio} from '../base/sound'
+import {remember} from '../play/travel'
+import {count as stat} from '../base/stats'
+import {nightfall} from '../base/settings'
 
 // What a filled section of the fishing bag leaves behind for good, in the order of the sections;
 // the last one is for filling all of them. Each is given once in a small scene and can be put

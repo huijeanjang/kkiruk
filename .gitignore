@@ -28,5 +28,5 @@ Thumbs.db
 # Local-only operations, desktop tools and private project notes
 /cloud/review.mjs
 /cloud/deploy.mjs
-/cloud/font.py
-/mobile-test.mjs
+/tools/font.py
+/tools/mobile-test.mjs

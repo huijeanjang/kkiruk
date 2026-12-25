@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {box,gull} from './model'
-import {audio} from './sound'
-import {remember} from './travel'
-import {conditions,festive} from './settings'
-import {innerHeight} from './viewport'
+import {box,gull} from '../models/model'
+import {audio} from '../base/sound'
+import {remember} from '../play/travel'
+import {conditions,festive} from '../base/settings'
+import {innerHeight} from '../base/viewport'
 
 export let railSurface=1.87
 const V=T.Vector3,red=0xe03832,cream=0xfff6de,gold=0xffb82e,green=0x08795a,wood=0x8a4826

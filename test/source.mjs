@@ -35,18 +35,18 @@ export function letters(file){
   return found
 }
 
-export const catches=()=>[...readFileSync('catch.ts','utf8').matchAll(/\['([^']+)','[a-z]+',0x/g)].map(m=>m[1])
+export const catches=()=>[...readFileSync('src/fishing/catch.ts','utf8').matchAll(/\['([^']+)','[a-z]+',0x/g)].map(m=>m[1])
 
 export async function source(check){
-  const files=readdirSync('.').filter(f=>f.endsWith('.ts'))
-  const {code}=await transform(readFileSync('lang.ts','utf8'),{loader:'ts',format:'esm'})
+  const files=readdirSync('src',{recursive:true}).filter(f=>f.endsWith('.ts')).map(f=>'src/'+f.replaceAll('\\','/'))
+  const {code}=await transform(readFileSync('src/base/lang.ts','utf8'),{loader:'ts',format:'esm'})
   const {table}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
   const rows=Object.entries(table),blanks=s=>[...s.matchAll(/\{\w+\}/g)].map(String).sort().join()
   check('번역: 네 언어가 모두 채워져 있다',rows.filter(([,v])=>v.length!==4||v.some(x=>!x)).map(r=>r[0]))
   check('번역: {빈칸}이 원문과 같다',rows.filter(([k,v])=>v.some(x=>blanks(x)!==blanks(k))).map(r=>r[0]))
   // Text handed straight to the translating functions, and every catch.
   const missing=new Set()
-  for(const f of files.filter(f=>!['lang.ts','debug.ts','i18n.ts'].includes(f))){
+  for(const f of files.filter(f=>!/\/(lang|debug|i18n)\.ts$/.test(f))){
     const s=readFileSync(f,'utf8')
     for(const m of s.matchAll(/\b(?:t|ko|word|remember|explain)\(\s*'((?:[^'\\]|\\.)*[가-힣](?:[^'\\]|\\.)*)'\s*[,)]/g)){
       const key=m[1].replaceAll('\\n','\n').replaceAll("\\'","'")
@@ -56,6 +56,6 @@ export async function source(check){
   for(const n of catches())if(!table[n])missing.add('catch.ts: '+n)
   check('번역: 화면에 나오는 문장이 모두 번역표에 있다',[...missing])
   const has=letters('public/fonts/GullUI.woff2')
-  const text=[...files,'index.html','review.html'].map(f=>readFileSync(f,'utf8')).join('')
+  const text=[...files,'index.html','cloud/review.html'].map(f=>readFileSync(f,'utf8')).join('')
   check('글꼴: 게임에 쓰인 한글이 모두 들어 있다',[...new Set(text)].filter(c=>/[가-힣]/.test(c)&&!has.has(c.codePointAt(0))))
 }

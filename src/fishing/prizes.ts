@@ -1,7 +1,7 @@
-import {t,word} from './i18n'
+import {t,word} from '../base/i18n'
 import {pools,portrait,seasonal,tiers} from './catch'
 import {prizes,got,shown,toggle,bowlFish,setBowlFish,unseen,looked} from './rewards'
-import {visits} from './travel'
+import {visits} from '../play/travel'
 // The rewards of the fishing bag, kept in the storage box: a switch for each one received, the
 // fish for the bowl, and the letter that comes with the lighthouse.
 const box=document.querySelector<HTMLDetailsElement>('#prizeBox')!,list=document.getElementById('prizeList')!

@@ -1,9 +1,9 @@
 // Test panel, opened with ?test in the address. It calls into the running game so any item,
 // event or feature can be tried at once. Statistics are off while it is open.
-import {prizes} from './rewards'
-import {pools,tiers,type Entry} from './catch'
-import {finds} from './travel'
-import {replay,type Gesture} from './nudge'
+import {prizes} from './fishing/rewards'
+import {pools,tiers,type Entry} from './fishing/catch'
+import {finds} from './play/travel'
+import {replay,type Gesture} from './play/nudge'
 
 type Lane='boat'|'air'|'sea'
 export type Api={

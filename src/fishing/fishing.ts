@@ -1,15 +1,15 @@
-import {count as stat,caughtOne} from './stats'
-import {innerWidth,innerHeight} from './viewport'
-import {journal as showHistory,remember,known,finds,takeFind,festiveLoot,everydayFinds,everydayLoot} from './travel'
+import {count as stat,caughtOne} from '../base/stats'
+import {innerWidth,innerHeight} from '../base/viewport'
+import {journal as showHistory,remember,known,finds,takeFind,festiveLoot,everydayFinds,everydayLoot} from '../play/travel'
 import * as T from 'three'
-import {box} from './model'
+import {box} from '../models/model'
 import {pole,spray} from './fishingFX'
-import {audio} from './sound'
+import {audio} from '../base/sound'
 import {type Entry,draw,pick,seasonal,pools,specimen,tiers,portrait} from './catch'
 import {snackFloat} from './rewards'
-import {sway} from './creatures'
+import {sway} from '../models/creatures'
 import {shelf} from './prizes'
-import {t,t as say,ko,word} from './i18n'
+import {t,t as say,ko,word} from '../base/i18n'
 
 const V=T.Vector3,clamp=T.MathUtils.clamp
 const ui=(name:string)=>document.getElementById(name)!

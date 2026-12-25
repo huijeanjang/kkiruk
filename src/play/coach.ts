@@ -1,4 +1,4 @@
-import {t} from './i18n'
+import {t} from '../base/i18n'
 // Guided tours: a card that walks through the controls, lighting up the buttons or areas each step
 // talks about. Shown once on first visit and on the first visit to the keepsake box, and on request.
 // A target is a page element, a screen area (for things drawn in 3D), or a list lit as one frame.

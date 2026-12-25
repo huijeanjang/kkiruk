@@ -1,6 +1,6 @@
-import {conditions} from './settings'
+import {conditions} from '../base/settings'
 import * as T from 'three'
-import {box} from './model'
+import {box} from '../models/model'
 export function sea(scene:T.Scene){
   const sky=new T.Color(0x99dcff), peach=new T.Color(0xffb388)
   scene.background=sky.clone()

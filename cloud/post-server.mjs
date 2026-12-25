@@ -25,7 +25,7 @@ function expire(){
 }
 expire()
 setInterval(expire,3600000).unref()
-const game=readFileSync(resolve(root,'끼룩.html'),'utf8').replace('<html lang="ko">','<html lang="ko" data-post>')
+const game=readFileSync(resolve(root,'../끼룩.html'),'utf8').replace('<html lang="ko">','<html lang="ko" data-post>')
 const rates=new Map()
 setInterval(()=>rates.clear(),60000).unref()
 const valid=strokes=>Array.isArray(strokes)&&strokes.length>0&&strokes.length<=160&&strokes.every(s=>

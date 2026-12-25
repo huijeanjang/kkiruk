@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {gull} from './model'
-import {pools,specimen} from './catch'
-import {audio} from './sound'
-import {remember} from './travel'
+import {gull} from '../models/model'
+import {pools,specimen} from '../fishing/catch'
+import {audio} from '../base/sound'
+import {remember} from '../play/travel'
 
 // The catch model is flat; three of them crossed read as a spiny ball from any side.
 export function spinyUrchin(){

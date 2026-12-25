@@ -1,9 +1,9 @@
-import {parcel} from './winter'
-import {festive} from './settings'
+import {parcel} from '../world/winter'
+import {festive} from '../base/settings'
 import * as T from 'three'
-import {box} from './model'
-import {creature} from './creatures'
-import {thing} from './flotsam'
+import {box} from '../models/model'
+import {creature} from '../models/creatures'
+import {thing} from '../models/flotsam'
 
 // Name, body plan, colour, maximum length in cm.
 export type Entry=[string,string,number,number]

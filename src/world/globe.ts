@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {box} from './model'
+import {box} from '../models/model'
 
 // The snow globe: a small lighthouse and a gull under glass, found only in the Christmas present.
 // It stands on a little shelf inside the rail until it is put away; a tap shakes it, which brings

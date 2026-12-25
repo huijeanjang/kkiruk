@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {box} from './model'
+import {box} from '../models/model'
 
 // The grip stays rigid; successive sections contribute more of the tip deflection.
 // The golden rod: a slim gilded blank with dark thread at the guides, a turned walnut handle and a

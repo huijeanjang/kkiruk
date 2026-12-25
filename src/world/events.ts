@@ -1,7 +1,7 @@
-import {conditions} from './settings'
-import {remember} from './travel'
+import {conditions} from '../base/settings'
+import {remember} from '../play/travel'
 import * as T from 'three'
-import {box} from './model'
+import {box} from '../models/model'
 const ivory=0xfff9df,navy=0x24435d,red=0xf05b36,gold=0xffbd32,mint=0x35bbad
 const round=new T.SphereGeometry(1,8,5),cone=new T.ConeGeometry(1,1,6)
 const paints=new Map<number,T.MeshLambertMaterial>()

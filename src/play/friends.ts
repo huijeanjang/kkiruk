@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {box} from './model'
-import {t,word,lang} from './i18n'
-import {audio} from './sound'
-import {count as stat} from './stats'
+import {box} from '../models/model'
+import {t,word,lang} from '../base/i18n'
+import {audio} from '../base/sound'
+import {count as stat} from '../base/stats'
 import {closeness,known,nickname,rename} from './travel'
 // Making friends: petting a gull shows a heart that fills up as it gets closer. Once full, its
 // name appears beside the heart and can be changed. A named gull wears a ribbon on its ankle.

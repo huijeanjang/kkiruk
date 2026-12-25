@@ -1,7 +1,7 @@
-import {t,locale} from './i18n'
-import {count as stat} from './stats'
+import {t,locale} from '../base/i18n'
+import {count as stat} from '../base/stats'
 import {autoPhoto} from './travel'
-import {vault} from './vault'
+import {vault} from '../base/vault'
 import * as T from 'three'
 export function photos(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,gear:T.Object3D[]){
   const recent=document.querySelector<HTMLButtonElement>('#recent')!

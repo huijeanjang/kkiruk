@@ -22,7 +22,7 @@ const server=await createServer({cacheDir:'node_modules/.vite-test',logLevel:'er
 await server.listen()
 const home=server.resolvedUrls.local[0]
 // The first load prepares three.js; do it once before the browsers ask.
-const script=await (await fetch(home+'main.ts')).text()
+const script=await (await fetch(home+'src/main.ts')).text()
 await Promise.all([...script.matchAll(/from "\/([^"]+)"/g)].map(m=>fetch(home+m[1]).then(r=>r.text())))
 
 // The game's insides, handed to the page only while testing.
