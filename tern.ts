@@ -4,35 +4,38 @@ import {pools,specimen} from './catch'
 import {audio} from './sound'
 import {remember} from './travel'
 
-// Very rarely an arctic tern with a red streak down its left cheek labours past with a sea
-// urchin in its feet. It always crosses from right to left, so the streak faces the player.
-const checkEvery=60,chance=.01
-export function urchinTern(scene:T.Scene){
-  const tern=gull(98,false,true)
-  tern.root.visible=false
-  tern.root.rotation.order='YXZ'
-  scene.add(tern.root)
-  // The catch model is flat; three of them crossed read as a spiny ball from any side.
+// The catch model is flat; three of them crossed read as a spiny ball from any side.
+export function spinyUrchin(){
   const urchin=new T.Group()
   for(let k=0;k<3;k++){
     const slice=specimen(pools.flat().find(e=>e[1]==='urchin')!)
     slice.rotation.y=k*Math.PI/3
     urchin.add(slice)
   }
+  return urchin
+}
+// Now and then an arctic tern with a red streak down its left cheek labours past with a sea
+// urchin in its feet. It always crosses from right to left, so the streak faces the player.
+// It comes about as often as the baby gull or the fireworks, and whenever a gull has carried
+// off the player's urchin (cue).
+const wait=()=>300+Math.random()*300
+export function urchinTern(scene:T.Scene){
+  const tern=gull(98,false,true)
+  tern.root.visible=false
+  tern.root.rotation.order='YXZ'
+  scene.add(tern.root)
+  const urchin=spinyUrchin()
   urchin.scale.setScalar(.62)
   urchin.position.set(0,-.53,-.1)
   tern.root.add(urchin)
-  let next=checkEvery,last=0,forced=false,noted=false
+  let next=120+Math.random()*180,last=0,forced=false,noted=false
   return Object.assign((t:number,blocked:boolean)=>{
     const dt=Math.min(t-last,.1),b=tern.root
     last=t
     if(!b.visible){
-      let go=forced&&!blocked
-      if(t>next){
-        next=t+checkEvery
-        go||=!blocked&&(scene.userData.daylight??0)>.3&&(scene.userData.rain??0)<.2&&Math.random()<chance
-      }
-      if(!go)return
+      const due=t>next&&(scene.userData.daylight??0)>.3&&(scene.userData.rain??0)<.2
+      if(blocked||!forced&&!due)return
+      next=t+wait()
       forced=noted=false
       b.visible=true
       b.position.set(17,4.3,-8)
@@ -52,7 +55,6 @@ export function urchinTern(scene:T.Scene){
       remember('극제비갈매기가 성게를 들고 날아갔다',.1,'rare')
     }
   },{
-    // Test panel.
     cue:()=>{forced=true}
   })
 }

@@ -16,9 +16,12 @@ CREATE INDEX IF NOT EXISTS age ON letters(created);
 CREATE TABLE IF NOT EXISTS seen(reader TEXT,id TEXT REFERENCES letters(id) ON DELETE CASCADE,PRIMARY KEY(reader,id));
 PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;`)
 if(!db.prepare("PRAGMA table_info(letters)").all().some(f=>f.name==="approved"))db.exec("ALTER TABLE letters ADD COLUMN approved INTEGER NOT NULL DEFAULT 0")
+// Days a drawn letter lives after it is sent; 0 keeps letters indefinitely.
+const letterDays=0
+const oldest=()=>letterDays?Date.now()-letterDays*86400000:0
 function expire(){
   db.prepare('DELETE FROM feedback WHERE created<?').run(Date.now()-30*86400000)
-  db.prepare('DELETE FROM letters WHERE created<?').run(Date.now()-7*86400000)
+  if(letterDays)db.prepare('DELETE FROM letters WHERE created<?').run(oldest())
 }
 expire()
 setInterval(expire,3600000).unref()
@@ -43,10 +46,9 @@ const server=createServer(async(req,res)=>{
   rates.set(addr,count)
   if(count>120)return send(429)
   let visitor=req.headers.cookie?.match(/(?:^|; *)gull=([a-f0-9-]{36})(?:;|$)/)?.[1]
-  if(!visitor){
-    visitor=randomUUID()
-    res.setHeader('Set-Cookie','gull='+visitor+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800')
-  }
+  if(!visitor)visitor=randomUUID()
+  // Renewed on every use, so a returning reader is not handed letters they have already read.
+  res.setHeader('Set-Cookie','gull='+visitor+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=34560000')
   if(req.headers.origin){
     try{if(new URL(req.headers.origin).host!==req.headers.host)return send(403)}catch{return send(403)}
   }
@@ -66,7 +68,7 @@ const server=createServer(async(req,res)=>{
     if(action==='receive'){
       // Same random pick as the Cloudflare worker: walk the id index from a random id, wrapping once.
       const start=randomUUID()
-      const pick=side=>db.prepare('SELECT id,ink FROM letters WHERE id'+side+'? AND +approved=1 AND author<>? AND +created>? AND NOT EXISTS(SELECT 1 FROM seen WHERE reader=? AND seen.id=letters.id) ORDER BY id LIMIT 1').get(start,visitor,now-604800000,visitor)
+      const pick=side=>db.prepare('SELECT id,ink FROM letters WHERE id'+side+'? AND +approved=1 AND author<>? AND +created>? AND NOT EXISTS(SELECT 1 FROM seen WHERE reader=? AND seen.id=letters.id) ORDER BY id LIMIT 1').get(start,visitor,oldest(),visitor)
       const letter=pick('>=')??pick('<')
       if(!letter)return send(200,{online:true})
       db.prepare('INSERT INTO seen VALUES (?,?)').run(visitor,letter.id)
@@ -97,7 +99,7 @@ if(process.argv.includes('--review')){
     }
     const url=new URL(req.url,'http://'+req.headers.host)
     const [action,id]=url.pathname.slice(1).split('/')
-    const limit=Date.now()-604800000
+    const limit=oldest()
     if(action==='approve'&&id)db.prepare('UPDATE letters SET approved=1 WHERE id=? AND created>?').run(id,limit)
     if(action==='reject'&&id)db.prepare('DELETE FROM letters WHERE id=? AND approved=0').run(id)
     if(action==='done'&&id)db.prepare('DELETE FROM feedback WHERE id=?').run(id)

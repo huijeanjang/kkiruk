@@ -9,12 +9,17 @@ const icons={
 const intro:Step[]=[
   {title:'먹이 주기',target:()=>[$('#bag'),areas.held?.()],text:'바다를 탭하면 먹이를 던질 수 있다.\n꾹 누르면 손으로 먹이를 내밀 수 있다.\n봉지를 위로 밀어 쏟을 수 있다.'},
   {title:'도구',target:()=>$('#tools'),text:'먹이를 바꾸거나 낚시를 할 수 있다.'},
-  {title:'그 밖의 기능',target:()=>['#photo','#shoo','#gear','#help','#journal'].map(s=>$(s)),text:'카메라: 사진 찍기\n바람: 갈매기 쫓기\n설정: 시간과 날씨 바꾸기\n물음표: 안내 다시 보기\n보관함: 선물과 기록 보기\n화면 드래그: 둘러보기'}
+  {title:'그 밖의 기능',target:()=>['#photo','#pause','#shoo','#gear','#help','#journal'].map(s=>$(s)),text:'카메라: 사진 찍기\n일시정지: 바다 멈추기\n바람: 갈매기 쫓기\n설정: 시간과 날씨 바꾸기\n물음표: 안내 다시 보기\n보관함: 선물과 기록 보기\n화면 드래그: 둘러보기'}
 ]
 
 const keepsakes:Step[]=[
   {title:'소품함 · 그림 편지',target:()=>[[$('#findTitle'),$('#pearls')],$('#mailbox')],text:'소품함: 갈매기가 준 선물을 볼 수 있다. 누르면 꺼내서 놀 수 있다.\n그림 편지: 그림을 그려 다른 여행자에게 보낼 수 있다.'},
-  {title:'낚시 가방 · 여행 기록',target:()=>[$('#log summary'),$('#memories article')],text:'낚시 가방: 잡은 물고기를 볼 수 있다.\n여행 기록: 특별한 순간이 사진과 함께 남는다.'}
+  {title:'낚시 가방 · 여행 기록',target:()=>[$('#log summary'),$('#memories article')],text:'낚시 가방: 잡은 물고기를 볼 수 있다. 종류를 다 모으면 선물이 있다.\n여행 기록: 특별한 순간이 사진과 함께 남는다.'}
+]
+
+const petting:Step[]=[
+  {title:'쓰다듬기',target:()=>areas.gull?.(),text:'갈매기를 쓰다듬을 수 있다.',play:true},
+  {title:'이름 지어주기',target:()=>[[areas.gull?.(),$('#tag')]],text:'갈매기를 자주 쓰다듬거나 간식을 주어 친해지면 이름을 붙여줄 수 있다.'}
 ]
 
 const letters:Step[]=[
@@ -23,6 +28,8 @@ const letters:Step[]=[
 
 export const showIntro=()=>tour(intro,()=>markSeen('sea-intro'))
 export const showKeepsakes=()=>tour(keepsakes,()=>markSeen('sea-intro-box'))
+// known: the player already pets gulls, so only the part about names is new.
+export const showPetting=(known:boolean,done:()=>void)=>tour(known?petting.slice(1):petting,()=>{markSeen('sea-intro-pet');done()})
 export const showLetters=()=>tour(letters)
 
 function intro1st(){

@@ -79,7 +79,7 @@ async function showAlbum(action,target,page=0){
     if(!letters.length&&page>0)return showAlbum('album',undefined,Math.min(page-1,pages-1))
     albumPage=page
     album.replaceChildren()
-    albumNote.textContent=total?'최근 7일 동안 승인된 그림 '+total+'장 · '+(page*size+1)+'–'+(page*size+letters.length)+'번째 · 눌러서 크게 보기':'승인된 그림이 없습니다.'
+    albumNote.textContent=total?'승인된 그림 '+total+'장 · '+(page*size+1)+'–'+(page*size+letters.length)+'번째 · 눌러서 크게 보기':'승인된 그림이 없습니다.'
     const pager=document.querySelector('#pages')
     pager.replaceChildren()
     if(pages>1)for(let i=0;i<pages;i++){

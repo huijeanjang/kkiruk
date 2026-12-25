@@ -27,7 +27,7 @@ document.body.append(hint)
 const showFor=3.6,gap=3
 let current:Gesture|null=null,until=0,lastShown=-gap
 
-function hide(){
+export function hide(){
   current=null
   hint.hidden=true
 }
@@ -82,6 +82,24 @@ export function nudges(plans:Plan[]){
     }
   }
 }
+// A finger the game holds up itself, for a tutorial step: it loops until told to stop.
+let guiding=false
+export function guide(spot:Spot|null){
+  if(!spot){
+    if(guiding)hide()
+    guiding=false
+    return
+  }
+  if(!guiding){
+    hide()
+    hint.classList.toggle('rub',!!spot.rub)
+    hint.classList.toggle('move',!spot.rub&&!!(spot.dx||spot.dy))
+  }
+  guiding=true
+  hint.hidden=false
+  place(spot)
+}
+export const knows=(g:Gesture)=>!!tried[g]
 function place({x,y,dx=0,dy=0}:Spot){
   hint.style.left=x+'px'
   hint.style.top=y+'px'

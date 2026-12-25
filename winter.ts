@@ -39,6 +39,9 @@ function bake(g:T.Group){
   g.clear()
   if(parts.length)g.add(new T.Mesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true,flatShading:true})))
 }
+// A snug loop around the neck, for a gull's collar: behind the head and close under the chin.
+const loop=new T.TubeGeometry(new T.CatmullRomCurve3(
+  [[-.1,.05,-.15],[.1,.05,-.15],[.185,.015,-.01],[.125,-.015,.125],[0,-.03,.175],[-.125,-.015,.125],[-.185,.015,-.01]].map(p=>new T.Vector3(...p)),true,'centripetal'),16,.066,6,true)
 export function accessory(g:T.Group,n:number){
   if(n===11){
     piece(g,red,0,.105,0,.22,.29,cone)
@@ -53,9 +56,10 @@ export function accessory(g:T.Group,n:number){
       box(g,wood,.037,.12,.042,s*.139,.189,0).rotation.z=s*.32
     }
   }else if(n===13){
-    piece(g,red,0,0,0,.24,.083)
+    piece(g,red,0,0,0,1,1,loop)
     // Stripes meet edge to edge: overlapping ones flicker between red and cream.
-    for(let j=0;j<5;j++)box(g,j%2?cream:red,.085,.055,.09,.14,-j*.055,.114)
+    for(let j=0;j<5;j++)box(g,j%2?cream:red,.092,.05,.045,.11+j*.006,-.1-j*.05,.185-j*.004).rotation.z=.12
+    box(g,red,.115,.1,.085,.1,-.035,.165).rotation.z=.35
   }else if(n===14){
     // Bauble hanging from its hook, so it swings from the top.
     box(g,gold,.016,.05,.016,0,-.02,0)
@@ -146,11 +150,17 @@ export function accessory(g:T.Group,n:number){
 }
 export function parcel(g:T.Group,sock=false){
   if(sock){
-    box(g,red,.22,.39,.13,0,-.145,0)
-    box(g,cream,.26,.093,.154,0,.04,0)
-    box(g,red,.32,.15,.14,.06,-.294,0)
-    piece(g,cream,.227,-.29,0,.092)
-    box(g,green,.222,.05,.137,0,-.08,0)
+    // Leg, heel and a rounded foot in one piece, with knitted heel and toe.
+    const part=(points:number[][],color:number,thick:number)=>{
+      const shape=new T.ExtrudeGeometry(new T.Shape(points.map(([x,y])=>new T.Vector2(x,y))),{depth:thick,bevelEnabled:true,bevelSize:.012,bevelThickness:.014,bevelSegments:1})
+      const m=new T.Mesh(shape.translate(0,0,-thick/2),new T.MeshLambertMaterial({color,flatShading:true}))
+      g.add(m)
+    }
+    part([[-.095,.02],[-.1,-.24],[-.09,-.315],[-.05,-.355],[.13,-.36],[.21,-.345],[.25,-.29],[.235,-.225],[.18,-.195],[.12,-.185],[.095,-.14],[.095,.02]],red,.1)
+    part([[.175,-.358],[.215,-.345],[.255,-.29],[.24,-.222],[.185,-.192],[.165,-.27]],cream,.106)
+    part([[-.103,-.235],[-.093,-.317],[-.052,-.358],[-.01,-.36],[-.035,-.27]],cream,.106)
+    box(g,cream,.25,.095,.16,0,.04,0)
+    for(const y of [-.06,-.13])box(g,green,.222,.026,.136,0,y,0)
     return
   }
   box(g,red,.39,.34,.32,0,0,0)
@@ -194,7 +204,7 @@ function sleigh(scene:T.Object3D){
   return {team,pullers}
 }
 
-type Bird={i:number,root:T.Group,head:T.Group,nap:number,mode:string,settled:boolean,job:T.Vector3|null,until:number}
+type Bird={i:number,root:T.Group,head:T.Group,collar:T.Group,nap:number,mode:string,settled:boolean,job:T.Vector3|null,until:number}
 export function christmas<B extends Bird>(scene:T.Scene,birds:B[],free:(b:B)=>boolean,hide:(i:number)=>boolean,seat:(b:B,x:number)=>boolean){
   const world=group(scene),rail=group(world,0,0,-4),deck=group(rail)
   rail.rotation.y=.055
@@ -287,7 +297,7 @@ export function christmas<B extends Bird>(scene:T.Scene,birds:B[],free:(b:B)=>bo
   const ruby=new T.Mesh(sphere,new T.MeshStandardMaterial({color:red,emissive:0xff251c}))
   // Sits on the tip of the bill (tip at z .63), not through it.
   ruby.position.set(0,-.022,.665);ruby.scale.setScalar(.068);deer.head.add(ruby)
-  const wool=group(scarf.head,0,-.09,.02);accessory(wool,13)
+  const wool=group(scarf.collar);accessory(wool,13)
   const tail=group(scarf.root,.145,.083,.25)
   for(let j=0;j<11;j++)box(tail,j%2?cream:red,.106,.043,.136,0,0,-j*.135)
   bake(tail)

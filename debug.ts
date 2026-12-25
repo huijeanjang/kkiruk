@@ -1,5 +1,6 @@
 // Test panel, opened with ?test in the address. It calls into the running game so any item,
 // event or feature can be tried at once. Statistics are off while it is open.
+import {prizes} from './rewards'
 import {pools,tiers,type Entry} from './catch'
 import {finds} from './travel'
 import {replay,type Gesture} from './nudge'
@@ -20,14 +21,19 @@ export type Api={
   meteor:()=>void
   sky:(k:number)=>void
   rig:(e:Entry)=>void
+  fill:()=>void
   hurry:()=>void
   chase:()=>void
+  sit:()=>void
   pose:(m:number)=>void
   shower:()=>void
   rainbow:()=>void
   fireworks:()=>void
   tern:()=>void
+  reward:(k:number)=>void
   baby:()=>void
+  petting:()=>void
+  befriend:()=>void
   moment:(text:string)=>void
 }
 
@@ -41,7 +47,7 @@ const snapshotKey='test-snapshot'
 
 const css=`
 #test{position:fixed;z-index:20;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font:13px/1.4 sans-serif;color:#163e51}
-#test>button{display:block;margin:0 auto;padding:5px 12px;border:0;border-radius:99px;background:#163e51;color:#fff;font:bold 12px sans-serif;letter-spacing:.04em;opacity:.85}
+#test>button{display:block;width:auto;height:auto;margin:0 auto;padding:5px 12px;border:0;border-radius:99px;background:#163e51;color:#fff;font:bold 12px sans-serif;letter-spacing:.04em;opacity:.85}
 #test .sheet{margin-top:6px;width:min(94vw,380px);max-height:calc(100dvh - 70px);overflow:auto;background:#fff9ebf2;border-radius:10px;box-shadow:0 6px 24px #0004;padding:6px 10px 10px}
 #test details{border-bottom:1px solid #e3d9c6;padding:6px 0}
 #test summary{cursor:pointer;font-weight:bold;padding:2px 0}
@@ -49,7 +55,7 @@ const css=`
 #test .row>span{flex:1 1 100%;color:#5d7380;font-size:12px}
 #test .item{display:flex;gap:5px;align-items:center;margin:3px 0}
 #test .item b{flex:1;font-weight:normal}
-#test button.b{padding:5px 8px;white-space:nowrap;border:0;border-radius:5px;background:#ddd7c9;color:inherit;font:inherit;cursor:pointer}
+#test button.b{display:inline-block;width:auto;height:auto;padding:5px 8px;white-space:nowrap;border:0;border-radius:5px;background:#ddd7c9;color:inherit;font:inherit;cursor:pointer}
 #test button.b[aria-pressed=true]{background:#1f7a6b;color:#fff}
 #test button.b:active{transform:scale(.96)}
 #test select,#test input{font:inherit;padding:4px;border:1px solid #c8bdaf;border-radius:5px;background:#fff;color:inherit}
@@ -161,13 +167,17 @@ export function panel(api:Api){
         button('오로라',()=>{christmas();night();api.sky(1)})
       )
     ),
+    section('도감 보상',
+      row(note('받는 장면을 다시 봐요. 받은 것으로 저장돼요'),...prizes.map((p,k)=>button(p.name,()=>api.reward(k))))
+    ),
     section('갈매기 동작',
       row(note('난간에 앉은 갈매기가 바로 해요'),
         button('한쪽 날개 펴기',()=>api.pose(6)),
         button('끼룩 울기',()=>api.pose(7)),
         button('깃털 털기',()=>api.pose(8)),
         button('날아오르기',()=>api.pose(-1)),
-        button('아기 갈매기 부르기',api.baby))
+        button('아기 갈매기 부르기',api.baby),
+        button('바로 친해지기 (이름 짓기)',api.befriend))
     ),
     section('지나가는 것',
       ...(Object.keys(scenes) as Lane[]).map(lane=>row(
@@ -180,7 +190,9 @@ export function panel(api:Api){
       ...finds.map((f,i)=>el('div',{className:'item'},el('b',{textContent:f.name}),button('받기',()=>api.give(i)),button('놀기',()=>api.play(i))))
     ),
     section('낚시 · 소품',
-      row(tierSelect,button('입질 바로',api.hurry),button('큰 물고기 추격',()=>{api.chase();tool(3)})),
+      row(button('도감 전체 채우기',api.fill)),
+      el('p',{textContent:'아직 못 잡은 것을 하나씩 잡아 보관해요 (크리스마스 것 포함). 받지 않은 도감 보상은 차례로 나와요'}),
+      row(tierSelect,button('입질 바로',api.hurry),button('큰 물고기 추격',()=>{api.chase();tool(3)}),button('찌에 앉기',()=>{api.sit();tool(3)})),
       el('p',{textContent:'큰 물고기 추격 = 다음 캐스트에서 큰 물고기가 쫓아와요'}),
       el('p',{textContent:'다음에 낚기 = 낚싯대로 바꾸고, 다음에 던지면 그것이 걸려요 (갈매기가 채 가지 않아요)'}),
       entries
@@ -188,7 +200,7 @@ export function panel(api:Api){
     section('튜토리얼 (손끝 안내)',
       el('p',{textContent:'다시 = 해 본 적 없는 것으로 되돌려, 조건이 맞으면 손끝 점이 다시 나와요'}),
       ...gestures.map(([g,name])=>el('div',{className:'item'},el('b',{textContent:name}),button('다시',()=>replay(g)))),
-      row(button('전부 다시',()=>replay()))
+      row(button('쓰다듬기 · 이름 튜토리얼',api.petting),button('전부 다시',()=>replay()))
     ),
     section('여행 기록',
       row(memo,button('남기기',()=>api.moment(memo.value.trim()||'테스트로 남긴 순간')))

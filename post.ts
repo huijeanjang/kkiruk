@@ -2,6 +2,8 @@ import {count as stat} from './stats'
 import {festive} from './settings'
 import {remember} from './travel'
 import {t} from './i18n'
+import {seen,markSeen} from './coach'
+import {showLetters} from './tours'
 
 const el=(id:string)=>document.getElementById(id)!
 const dialog=document.querySelector('dialog')!
@@ -150,6 +152,8 @@ export async function openPost(arrival:boolean,send:(drawing:HTMLCanvasElement)=
   dialog.querySelectorAll('section').forEach(s=>s.hidden=s.id!=='post')
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
+  // The very first time, explain where the drawings go before anything is drawn.
+  if(!discovered&&!seen('sea-intro-letter')){markSeen('sea-intro-letter');showLetters()}
   if(arrival){letter='';incoming=[]}
   if(!document.documentElement.hasAttribute('data-post')){compose();return}
   if(!letter&&(arrival||!discovered||!online)){

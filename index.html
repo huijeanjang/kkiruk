@@ -72,6 +72,8 @@
       pointer-events: none;
       transition: opacity 0.35s;
       font-size: 13px;
+      word-break: keep-all;
+      text-wrap: balance;
       letter-spacing: -0.04em;
     }
     aside svg {
@@ -366,6 +368,7 @@
     #journal,
     #crank,
     #haul {
+      word-break: keep-all;
       position: fixed;
       bottom: max(17px, env(safe-area-inset-bottom));
     }
@@ -502,12 +505,121 @@
       color: #995338;
     }
     #entries h4 span,
-    #bagCount {
+    #bagCount,
+    #prizeCount {
       font: bold 11px/16px monospace;
       color: #4a6a77;
     }
-    #bagCount {
+    #bagCount,
+    #prizeCount {
       float: right;
+    }
+    #prizeList > div:not(.open),
+    #prizeList .open > div:first-child {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 48px;
+      border-bottom: 1px solid #d6e3de;
+      font: bold 14px/1.3 sans-serif;
+      color: #35505e;
+    }
+    #prizeList span {
+      flex: 1;
+    }
+    #prizeList .locked {
+      color: #8fa6a8;
+    }
+    #prizeList .locked small {
+      font: 12px sans-serif;
+    }
+    #prizeList button {
+      flex: none;
+      width: auto;
+      height: auto;
+      min-height: 0;
+      margin: 0;
+    }
+    #prizeList .more {
+      padding: 7px 12px;
+      border-radius: 99px;
+      background: #ffe9b0;
+      color: #7a4a12;
+      font: bold 12px/1.3 sans-serif;
+    }
+    #prizeList .fish,
+    #prizeList .tank button {
+      padding: 3px;
+      border: 1px solid #c9dcd8;
+      border-radius: 10px;
+      background: #e7f2f1;
+    }
+    #prizeList .fish {
+      width: 40px;
+      height: 40px;
+    }
+    #prizeList img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    #prizeList .switch {
+      position: relative;
+      width: 46px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 99px;
+      background: #b9c9c8;
+      transition: background .15s;
+    }
+    #prizeList .switch::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      top: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: white;
+      transition: transform .15s;
+    }
+    #prizeList .switch[aria-checked=true] {
+      background: #ec8a3c;
+    }
+    #prizeList .switch[aria-checked=true]::after {
+      transform: translateX(18px);
+    }
+    #prizeList .tank {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+      gap: 6px;
+      padding: 10px 0;
+    }
+    #prizeList .tank button {
+      aspect-ratio: 1;
+    }
+    #prizeList .tank button[aria-pressed=true] {
+      border: 2px solid #ec751c;
+      background: #ffe9b0;
+    }
+    #thanksCatch {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      margin-top: 34px;
+    }
+    #thanksCatch img {
+      width: 100%;
+    }
+    #thanksText {
+      margin: 22px 0 14px;
+      text-align: center;
+      white-space: pre-line;
+      font: 16px/1.8 sans-serif;
+      color: #35505e;
     }
     #entries .slots {
       display: grid;
@@ -877,6 +989,11 @@
       gap: 7px;
       margin: 0 0 12px;
     }
+    #pearls p {
+      margin: 0;
+      font-size: 13px;
+      color: #6d858c;
+    }
     #pearls button {
       width: auto;
       height: 38px;
@@ -1004,7 +1121,7 @@
     #log {
       max-height: none;
     }
-    :is(#picker, #log, #post, #memory) h2 {
+    :is(#picker, #log, #post, #memory, #naming) h2 {
       font-size: 21px;
       margin: 0 0 16px;
       line-height: 36px;
@@ -1427,7 +1544,121 @@
     #coach nav [hidden] {
       display: none;
     }
+    body > dialog#coach.through {
+      pointer-events: none;
+      z-index: 1;
+    }
+    #coach.through .card {
+      pointer-events: auto;
+    }
+    #pause {
+      position: fixed;
+      left: 5%;
+      bottom: calc(18% + 54px + env(safe-area-inset-bottom));
+      background: #103753aa;
+      color: white;
+      box-shadow: none;
+    }
+    @media (max-height: 500px) {
+      #pause {
+        bottom: calc(25% + 52px);
+      }
+    }
+    #pause svg {
+      stroke-width: 3;
+    }
+    #pause .go,
+    .paused #pause .stop {
+      display: none;
+    }
+    .paused #pause .go {
+      display: inline;
+      fill: currentColor;
+      stroke-width: 2;
+    }
+    .paused #pause {
+      background: #ffd45c;
+      color: #17425b;
+    }
+    .finder #pause {
+      z-index: 2;
+    }
+    .paused :is(#bag, #tools, #shoo, #journal, #gear, #crank, #haul, #stocking, #pearl, #tag) {
+      opacity: 0.4 !important;
+    }
+    #tag {
+      position: fixed;
+      width: auto;
+      height: 36px;
+      padding: 0 12px;
+      gap: 6px;
+      font: 700 14px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      color: #17425b;
+      transform: translate(-50%, -100%);
+      white-space: nowrap;
+    }
+    #tag[hidden],
+    #tag [hidden],
+    .finder #tag {
+      display: none;
+    }
+    #tag:disabled {
+      pointer-events: none;
+      padding: 0 8px;
+    }
+    #tag i {
+      position: relative;
+      width: 20px;
+      height: 20px;
+    }
+    #tag i svg {
+      position: absolute;
+      inset: 0;
+      width: 20px;
+      height: 20px;
+      stroke: #e8596a;
+    }
+    #tag .full {
+      fill: #e8596a;
+      clip-path: inset(calc((1 - var(--near)) * 84% + 8%) 0 0 0);
+      transition: clip-path 0.4s;
+    }
+    #tag .pen {
+      width: 15px;
+      height: 15px;
+      opacity: 0.6;
+    }
+    #nameForm {
+      display: flex;
+      gap: 8px;
+    }
+    #nameField {
+      flex: 1;
+      min-width: 0;
+      height: 44px;
+      box-sizing: border-box;
+      padding: 0 14px;
+      border: 1.5px solid #d9cfb4;
+      border-radius: 12px;
+      background: white;
+      color: inherit;
+      font: 600 16px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #nameForm button {
+      width: auto;
+      padding: 0 18px;
+      border-radius: 12px;
+      background: #126d77;
+      color: white;
+      font-weight: 700;
+      box-shadow: none;
+    }
   </style>
+  <button id="pause" aria-label="일시정지">
+    <svg viewBox="0 0 24 24"><path class="stop" d="M8 5v14M16 5v14" /><path class="go" d="M8 5l11 7-11 7Z" /></svg>
+  </button>
   <button id="shoo" aria-label="갈매기 쫓기">
     <svg viewBox="0 0 24 24">
       <path
@@ -1507,11 +1738,15 @@
       <small id="storage" hidden
         >이 브라우저에서는 기록을 저장할 수 없어요.</small
       >
-      <h3 id="findTitle" hidden>
+      <h3 id="findTitle">
         소품함<button id="discard">모두 버리기</button>
       </h3>
       <div id="pearls"></div>
       <button id="mailbox" hidden>그림 편지</button>
+      <details id="prizeBox" hidden>
+        <summary>도감 보상<span id="prizeCount"></span></summary>
+        <div id="prizeList"></div>
+      </details>
       <details>
         <summary>낚시 가방<span id="bagCount"></span></summary>
         <p id="total"></p>
@@ -1585,6 +1820,18 @@
         <button>새우깡</button><button>식빵</button><button>멸치</button
         ><button>낚싯대</button>
       </div>
+    </section>
+    <section id="naming" hidden>
+      <h2>이름 지어주기</h2>
+      <form id="nameForm">
+        <input id="nameField" aria-label="갈매기 이름" autocomplete="off" enterkeyhint="done" />
+        <button>저장</button>
+      </form>
+      <p>비워 두면 원래 이름으로 돌아가요.</p>
+    </section>
+    <section id="thanks" hidden>
+      <div id="thanksCatch" aria-hidden="true"></div>
+      <p id="thanksText"></p>
     </section>
     <section id="post" hidden>
       <h2>그림 편지<button id="paperHelp" class="help" aria-label="그림 편지 안내"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8a5 5 0 1 1 8 4q-3 1-3 4M12 20v.2" /></svg></button></h2>

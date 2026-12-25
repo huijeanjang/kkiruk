@@ -83,9 +83,10 @@ const n=v=>Number(v||0).toLocaleString('ko-KR')
 const pct=(a,b)=>b?Math.round(100*a/b)+'%':'–'
 const time=s=>{s=Math.round(s||0);return s<60?s+'초':s<3600?Math.floor(s/60)+'분 '+(s%60)+'초':Math.floor(s/3600)+'시간 '+Math.floor(s%3600/60)+'분'}
 const names={
-  throw:'먹이 던지기',pour:'봉지 쏟기',shake:'봉지 흔들기',hand:'손으로 주기',prop:'소품 꺼내기',toy:'선물 놀이',pet:'쓰다듬기',gift:'갈매기 선물 받기',
+  throw:'먹이 던지기',pour:'봉지 쏟기',shake:'봉지 흔들기',hand:'손으로 주기',prop:'소품 꺼내기',toy:'선물 놀이',pet:'쓰다듬기',gift:'갈매기 선물 받기',named:'이름 지어주기',pause:'일시정지',
   photo:'사진 찍기',letter_sent:'그림 편지 보내기',letter_got:'그림 편지 받기',theft:'봉지 뺏김',
   fish:'잡은 것 (전체)',fish_tier0:'물고기',fish_tier1:'바다 생물',fish_tier2:'표류물',fish_tier3:'별난 물건',fish_stolen:'갈매기가 채 감',fish_missed:'입질 놓침',
+  reward_float:'보상 · 새우깡 찌',reward_bowl:'보상 · 작은 어항',reward_raft:'보상 · 뗏목',reward_rod:'보상 · 황금 낚싯대',reward_tower:'보상 · 등대',
   moment_rare:'특별한 순간',moment_normal:'보통 순간',moment_routine:'일상 순간',error:'오류'
 }
 const gestures={throw:'먹이 던지기',look:'둘러보기',pour:'봉지 쏟기',hand:'손으로 주기',bag:'봉지 흔들기',tools:'도구 버튼',cast:'낚싯대 던지기',hook:'챔질',refill:'봉지 다시 받기',prop:'소품 탭',pet:'쓰다듬기',toy:'선물 소품 꺼내기'}
@@ -168,9 +169,9 @@ function show(s){
 
   const acts=Object.fromEntries(s.actions.map(a=>[a.k,a]))
   const row=k=>{const a=acts[k]||{n:0,sessions:0};return [names[k]||k,n(a.n),{text:pct(a.sessions,t.sessions),share:t.sessions?a.sessions/t.sessions:0},t.sessions?(a.n/t.sessions).toFixed(1):'–']}
-  table($('#play'),['','횟수','해 본 방문','방문당'],['throw','pour','shake','hand','prop','toy','pet','gift','photo','letter_sent','letter_got','theft'].map(row))
+  table($('#play'),['','횟수','해 본 방문','방문당'],['throw','pour','shake','hand','prop','toy','pet','gift','named','pause','photo','letter_sent','letter_got','theft'].map(row))
   table($('#fishing'),['','횟수','해 본 방문','방문당'],['fish','fish_tier0','fish_tier1','fish_tier2','fish_tier3','fish_stolen','fish_missed'].map(row))
-  table($('#moments'),['','횟수','있었던 방문','방문당'],['moment_rare','moment_normal','moment_routine'].map(row))
+  table($('#moments'),['','횟수','있었던 방문','방문당'],['moment_rare','moment_normal','moment_routine','reward_float','reward_bowl','reward_raft','reward_rod','reward_tower'].map(row))
   table($('#tutorial'),['동작','안내','익힘','방문자 중'],Object.entries(gestures).map(([g,name])=>{
     const shown=acts['hint_'+g]?.n||0,learned=acts['learn_'+g]?.n||0
     return [name,n(shown),n(learned),{text:pct(learned,t.visitors),share:t.visitors?Math.min(1,learned/t.visitors):0}]

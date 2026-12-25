@@ -2,6 +2,8 @@ import {parcel} from './winter'
 import {festive} from './settings'
 import * as T from 'three'
 import {box} from './model'
+import {creature} from './creatures'
+import {thing} from './flotsam'
 
 // Name, body plan, colour, maximum length in cm.
 export type Entry=[string,string,number,number]
@@ -10,12 +12,14 @@ export const pools:Entry[][]=[
  ['멸치','long',0x89b2bf,17],['고등어','stripe',0x3876a1,52],['전갱이','fish',0x85aab7,43],['참돔','tall',0xf58880,81],['돌돔','stripe',0x90a8b4,62],
  ['갈치','long',0xc4dcea,148],['광어','flat',0x978762,94],['쥐치','tall',0xbaa76d,34],['방어','fish',0x468794,129],
  ['벵에돔','tall',0x526578,54],['우럭','stripe',0x726772,61],['망둥어','fish',0xc7a36c,23],['꽁치','long',0x468ac4,38],
- ['삼치','stripe',0x509ca0,98],['금태','tall',0xff6036,39],['숭어','fish',0x69858e,77],['노랑촉수','fish',0xffbe3c,32]
+ ['삼치','stripe',0x509ca0,98],['금태','tall',0xff6036,39],['숭어','fish',0x69858e,77],['노랑촉수','fish',0xffbe3c,32],
+ ['날치','fish',0x4f86c6,35],['산갈치','long',0xc9d6e2,540]
 ],[
  ['조개껍데기','shell',0xffcdb2,13],['복어','puff',0xe8c347,47],['흰동가리','stripe',0xff6925,12],['해파리','jelly',0xb792ee,42],['문어','octo',0xd05c56,115],
  ['갑오징어','squid',0xffd5b7,41],['불가사리','star',0xff7e34,28],['꽃게','crab',0x4394ad,26],['왕새우','shrimp',0xf39570,31],
  ['쥐가오리','ray',0x284268,520],['해마','horse',0xf5b225,21],['성게','urchin',0x4a355a,15],['개복치','sun',0x9ca8ac,250],
- ['청새치','sword',0x34649b,380],['아귀','angler',0x69537d,82],['곰치','eel',0x86ae47,120],['해삼','cucumber',0x825944,29]
+ ['청새치','sword',0x34649b,380],['아귀','angler',0x69537d,82],['곰치','eel',0x86ae47,120],['해삼','cucumber',0xb8443c,29],
+ ['클리오네','angel',0xdff1fb,3],['앵무조개','nautilus',0xfff0d8,24],['갯민숭달팽이','slug',0x4a63d8,6],['정원장어','garden',0xfff4dc,38]
 ],[
  ['왼쪽 장화','boot',0xf5af24,28],['김 빠진 캔','can',0xd74244,13],['구명환','ring',0xf25531,62],['바다에 빠진 키보드','keys',0x385588,44],
  ['메시지가 든 병','bottle',0x56ba95,23],['바퀴 빠진 카트','cart',0x89a3a9,91],['고무 오리','duck',0xf6c529,15],['짝 잃은 슬리퍼','sandal',0xec7da6,29]
@@ -24,19 +28,31 @@ export const pools:Entry[][]=[
  ['조이스틱','stick',0xe93d36,25],['티켓','ticket',0xfece68,11],['닻','anchor',0x516275,104],['낚싯줄을 낚은 낚싯대','rod',0x905f49,155],['크리스마스 선물','present',0xd92e31,32],['한쪽짜리 크리스마스 양말','sock',0xdd4431,38]
 ]]
 export const tiers=['물고기','바다 생물','표류물','바다의 별난 물건']
-export function draw(){
-  const u=Math.random(),tier=u<.72?0:u<.94?1:u<.985?2:3
+// Only caught with the Christmas theme on, so a full section does not depend on them.
+export const seasonal=(e:Entry)=>e[1]==='present'||e[1]==='sock'
+// Half the time a repeat gives way to something not caught yet. With the odds in draw()
+// a full bag takes about 345 casts: an hour of fishing for a typical player.
+export function pick(pool:Entry[],caught:(name:string)=>boolean){
+  const entry=pool[Math.floor(Math.random()*pool.length)]
+  if(!caught(entry[0])||Math.random()<.5)return entry
+  const missing=pool.filter(e=>!caught(e[0]))
+  return missing.length?missing[Math.floor(Math.random()*missing.length)]:entry
+}
+export function draw(caught:(name:string)=>boolean){
+  const u=Math.random(),tier=u<.7?0:u<.92?1:u<.97?2:3
   if(festive()&&Math.random()<.06){
-    const entry=pools[3].at(Math.random()<.5?-1:-2)!
+    const entry=pick(pools[3].filter(seasonal),caught)
     return {entry,tier:3,length:entry[3]}
   }
-  const pool=tier===3?pools[3].slice(0,-2):pools[tier],entry=pool[Math.floor(Math.random()*pool.length)]
+  const entry=pick(pools[tier].filter(e=>!seasonal(e)),caught)
   return {entry,tier,length:Math.round(entry[3]*(tier<2?.35+.65*Math.random():1))}
 }
 // Bag icons: each catch is drawn once from its own model, lit like the sea, and kept as an image.
 const portraits=new Map<string,string>()
 let studio:{renderer:T.WebGLRenderer,scene:T.Scene,camera:T.OrthographicCamera}|null|undefined
-const lying=['shrimp','eel','cucumber','sword','angler','sun','puff','rod','anchor']
+const lying=['stripe','shrimp','eel','cucumber','slug','sword','angler','sun','puff','rod','anchor']
+// Fish and long creatures lie sideways, as they do on the rail.
+export const lies=(e:Entry)=>pools[0].includes(e)||lying.includes(e[1])
 export function portrait(entry:Entry){
   const cached=portraits.get(entry[0])
   if(cached)return cached
@@ -55,8 +71,7 @@ export function portrait(entry:Entry){
   if(!studio)return ''
   const {renderer,scene,camera}=studio
   const model=specimen(entry)
-  // Fish and long creatures lie sideways, as they do on the rail.
-  if(pools[0].includes(entry)||lying.includes(entry[1]))model.rotation.z=Math.PI/2
+  if(lies(entry))model.rotation.z=Math.PI/2
   model.rotation.y=.35
   scene.add(model)
   const box=new T.Box3().setFromObject(model),centre=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3())
@@ -75,6 +90,8 @@ const navy=0x193048,white=0xfff8de,yellow=0xffbc38
 const geometry=new T.SphereGeometry(1,8,6)
 const paints=new Map<number,T.MeshLambertMaterial>()
 export function specimen(entry:Entry){
+  const drawn=creature(entry[0],entry[2])??thing(entry[1],entry[2])
+  if(drawn)return drawn
   const [,type,c]=entry,g=new T.Group()
   function ball(color:number,x:number,y:number,w:number,h:number,z=0,d=.13){
     if(!paints.has(color))paints.set(color,new T.MeshLambertMaterial({color,flatShading:true}))
@@ -99,23 +116,12 @@ export function specimen(entry:Entry){
     }
   }
   switch(type){
-    case 'jelly':case 'octo':case 'squid':
-      ball(c,0,.13,.24,type==='squid'?.32:.2)
-      for(let j=-3;j<=3;j++)bar(c,j*.069,-.18,.038,.38-.05*Math.cos(j),j*.09)
-      eyes(.13);break
     case 'shell':
       for(let n=-3;n<=3;n++)ball(n%2?c:white,.09*n,.04-.015*n*n,.09,.29).rotation.z=-n*.22
       break
-    case 'star':case 'urchin':
-      arms(type==='star'?5:19,.213,.318,type==='star'?.13:.032)
+    case 'urchin':
+      arms(19,.213,.318,.032)
       ball(c,0,0,.2,.2);break
-    case 'crab':
-      ball(c,0,0,.25,.17);eyes(.08)
-      for(const s of [-1,1]){
-        for(let j=0;j<3;j++)bar(c,s*.25,-j*.065,.27,.032,-s*.59)
-        bar(c,s*.264,.10,.24,.065,s*.75)
-        ball(0xef6444,s*.36,.2,.092,.117)
-      }break
     case 'shrimp':
       for(let n=0;n<7;n++){
         const r=.126-.011*n
@@ -128,11 +134,6 @@ export function specimen(entry:Entry){
         for(let n=0;n<3;n++)bar(0xed865e,-.039,.124-.066*n,.016,.145,1.18,side*.055,.016)
         ball(navy,.018,.287,.029,.029,side*.122,.027)
       }
-      break
-    case 'horse':case 'eel':case 'cucumber':
-      for(let j=0;j<10;j++)ball(c,.08*Math.sin(j*.72),.32-j*.074,.125-j*.006,.098)
-      if(type==='horse')bar(c,.11,.32,.23,.065)
-      if(type!=='cucumber')eyes(.34)
       break
     case 'boot':bar(c,-.08,.08,.25,.54);bar(c,.04,-.18,.49,.18);bar(navy,.04,-.29,.52,.055);break
     case 'can':case 'bottle':
@@ -198,17 +199,6 @@ export function specimen(entry:Entry){
     case 'stick':bar(navy,0,-.16,.59,.21);bar(white,0,.06,.062,.28);ball(c,0,.23,.115,.115);bar(c,.18,-.05,.095,.057);break
     case 'anchor':bar(c,0,0,.073,.68);bar(c,0,.17,.39,.059);for(const s of [-1,1])bar(c,s*.137,-.216,.353,.076,s*.62);break
     case 'rod':bar(c,0,0,.044,.84,-.46);ball(navy,-.07,-.157,.085,.085);bar(white,.17,.02,.009,.68);bar(0xe34434,.17,-.27,.06,.13);break
-    default:{
-      const w=type==='long'?.07:type==='flat'||type==='tall'?.214:type==='ray'?.39:['sun','puff','angler'].includes(type)?.28:.147
-      ball(c,0,.056,w,.313)
-      if(type!=='sun')for(const s of [-1,1])bar(c,s*.069,-.31,.108,.229,s*.68)
-      for(const s of [-1,1])bar(c,s*w,.01,.092,.152,s*.69)
-      if(type==='stripe')for(let j=-1;j<=1;j++)bar(entry[0]==='흰동가리'?white:navy,0,j*.123,.22,.037,0,.122)
-      if(type==='angler'){bar(navy,0,.35,.03,.21);ball(yellow,0,.46,.06,.06)}
-      if(type==='sword')bar(navy,0,.415,.024,.29)
-      if(type==='puff')arms(16,.28,.111,.022)
-      for(const s of [-1,1])ball(navy,s*w*.48,.227,.025,.03,.104,.02)
-    }
   }
   return g
 }

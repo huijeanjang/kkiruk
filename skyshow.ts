@@ -23,7 +23,7 @@ export function skyshow(scene:T.Scene,onBoom:()=>void){
   scene.add(bow)
   let bowAt=-100,wet=0
 
-  const count=6*70
+  const most=16,count=most*70
   const position=new Float32Array(count*3),color=new Float32Array(count*3)
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(position,3))
@@ -35,18 +35,20 @@ export function skyshow(scene:T.Scene,onBoom:()=>void){
   const palette=[0xff5a6e,0xffd65a,0x6ee0ff,0xb88cff,0x7dff9a,0xffffff].map(c=>new T.Color(c))
   type Burst={at:number,x:number,y:number,color:T.Color,dirs:T.Vector3[]}
   const bursts:Burst[]=[]
-  let showAt=-100,due=-1,boomed=-1,forced=false
+  let showAt=-100,due=-1,boomed=-1,forced=false,lasts=10
   const tint=new T.Color()
 
-  function show(t:number){
+  function show(t:number,n=6,centre=0,gap=1.25){
     showAt=t
+    lasts=n*gap+3
     boomed=-1
     bursts.length=0
-    for(let k=0;k<6;k++){
+    for(let k=0;k<n;k++){
       const dirs=Array.from({length:70},()=>new T.Vector3().randomDirection())
-      bursts.push({at:t+.4+k*1.25+Math.random()*.5,x:-22+Math.random()*44,y:13+Math.random()*7,color:palette[(k+Math.floor(Math.random()*6))%6],dirs})
+      bursts.push({at:t+.4+k*gap+Math.random()*gap*.4,x:centre+(n>6?((k*7)%n/n-.5)*34:-22+Math.random()*44),y:13+Math.random()*7,color:palette[(k+Math.floor(Math.random()*6))%6],dirs})
     }
-    remember('멀리서 터진 불꽃놀이',4,'rare')
+    position.fill(-100)
+    if(n===6)remember('멀리서 터진 불꽃놀이',4,'rare')
   }
 
   return Object.assign((t:number)=>{
@@ -65,7 +67,7 @@ export function skyshow(scene:T.Scene,onBoom:()=>void){
     if(!night)due=-1
     else if(due<0)due=t+150+Math.random()*260
     if(forced||night&&t>due&&t-showAt>20){forced=false;due=t+240+Math.random()*360;show(t)}
-    const live=t-showAt<10
+    const live=t-showAt<lasts
     sparks.visible=live
     if(!live)return
     for(let k=0;k<bursts.length;k++){
@@ -95,6 +97,8 @@ export function skyshow(scene:T.Scene,onBoom:()=>void){
   },{
     // Test panel.
     rainbow:(t:number)=>{bowAt=t-6},
-    fireworks:()=>{forced=true}
+    fireworks:()=>{forced=true},
+    // The big show when the whole bag is full, over the lighthouse.
+    celebrate:(t:number)=>show(t,most,-13,.8)
   })
 }

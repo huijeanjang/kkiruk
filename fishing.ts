@@ -5,7 +5,10 @@ import * as T from 'three'
 import {box} from './model'
 import {pole,spray} from './fishingFX'
 import {audio} from './sound'
-import {type Entry,draw,pools,specimen,tiers,portrait} from './catch'
+import {type Entry,draw,pick,seasonal,pools,specimen,tiers,portrait} from './catch'
+import {snackFloat} from './rewards'
+import {sway} from './creatures'
+import {shelf} from './prizes'
 import {t,t as say,ko,word} from './i18n'
 
 const V=T.Vector3,clamp=T.MathUtils.clamp
@@ -21,11 +24,21 @@ for(const [old,name] of [["다음 판 입장권","티켓"],["수압에 눌린 �
   book[name]=b?{count:a.count+b.count,best:Math.max(a.best,b.best),kept:a.kept+b.kept}:a
   delete book[old]
 }
-function log(){
+const caught=(name:string)=>!!book[name]
+// Which sections are complete, leaving out what only turns up at Christmas.
+export const filled=()=>pools.map(pool=>pool.every(e=>seasonal(e)||caught(e[0])))
+// Everything ever landed.
+export const casts=()=>Object.values(book).reduce((n,row)=>n+row.count,0)
+// Test panel: everything not caught yet, seasonal catches included, one of each kept.
+export function fill(){
+  for(const [name,,,size] of pools.flat())if(!book[name])book[name]={count:1,best:size,kept:1}
+  log()
+}
+export function log(){
   try{localStorage.setItem('gull-log',JSON.stringify(book))}catch{}
   const list=ui('entries')
   list.replaceChildren()
-  let found=0,all=0
+  let found=0,all=0,bonus=0
   pools.forEach((pool,i)=>{
     const heading=document.createElement('h4'),count=document.createElement('span')
     const grid=document.createElement('div')
@@ -33,15 +46,16 @@ function log(){
     heading.textContent=t(tiers[i])
     heading.append(count)
     list.append(heading,grid)
-    let mine=0
+    let mine=0,extra=0
     // Slots keep the pool order, so every catch always lands in the same place.
     pool.forEach(entry=>{
       const name=entry[0],row=book[name]
       if(!row){
-        grid.append(Object.assign(document.createElement('i'),{textContent:'?'}))
+        grid.append(Object.assign(document.createElement('i'),{textContent:seasonal(entry)?'❄':'?'}))
         return
       }
-      mine++
+      if(seasonal(entry))extra++
+      else mine++
       const slot=document.createElement('button'),icon=new Image()
       slot.dataset.name=name
       slot.setAttribute('aria-label',word(name))
@@ -52,11 +66,14 @@ function log(){
       if(row.kept)slot.append(Object.assign(document.createElement('b'),{textContent:String(row.kept)}))
       grid.append(slot)
     })
-    count.textContent=mine+' / '+pool.length
+    const size=pool.filter(e=>!seasonal(e)).length
+    count.textContent=mine+' / '+size+(extra?' +'+extra:'')
     found+=mine
-    all+=pool.length
+    all+=size
+    bonus+=extra
   })
-  ui('bagCount').textContent=found+' / '+all
+  ui('bagCount').textContent=found+' / '+all+(bonus?' +'+bonus:'')
+  shelf(caught,casts)
   ui('total').textContent=''
 }
 export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:string)=>void,place:(e:Entry)=>false|void,equip:()=>void,prize:(index:number)=>T.Group){
@@ -66,8 +83,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
   rod.add(handle)
   scene.add(bob,catchFish)
   const flex=pole(rod),fx=spray(scene)
-  box(rod,0xdba05e,.055,.26,.055,0,-.41,0)
-  box(rod,0x27394d,.026,.14,.026,0,-.32,0)
+  const butt=[box(rod,0xdba05e,.055,.26,.055,0,-.41,0),box(rod,0x27394d,.026,.14,.026,0,-.32,0)]
   handle.position.set(-.045,-.19,.069)
   const spool=new T.Mesh(new T.CylinderGeometry(.084,.084,.059,14),new T.MeshLambertMaterial({color:0xc2d3d6}))
   spool.rotation.x=Math.PI/2
@@ -76,15 +92,37 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
   box(handle,0xe58e38,.045,.045,.083,0,.122,.089)
   box(bob,0xff4f28,.14,.27,.14,0,.095,0)
   box(bob,0xfff8e3,.16,.13,.16,0,-.05,0)
+  // Rewards: a giant shrimp chip for a float and a golden rod.
+  const plain=[...bob.children],{g:chip,body:chipBody}=snackFloat()
+  chip.visible=false
+  chip.scale.setScalar(.68)
+  bob.add(chip)
+  // Visiting gulls fall for it: they stay longer, peck at it, then tilt their heads.
+  const leaveAt=()=>chip.visible?5:3.8
+  const pecks=[.55,.95,1.35]
+  let pecked=0
+  const winder=[...handle.children]
+  handle.add(flex.reel)
+  flex.reel.visible=false
+  let golden=false
+  function dress(float:boolean,shiny:boolean){
+    chip.visible=float
+    for(const o of plain)o.visible=!float
+    if(golden===shiny)return
+    golden=shiny
+    flex.gild(shiny)
+    flex.reel.visible=shiny
+    for(const o of [...butt,...winder])o.visible=!shiny
+  }
   const line=new T.Line(new T.BufferGeometry().setFromPoints(Array.from({length:17},()=>new V())),new T.LineBasicMaterial({color:0xf1fcff}))
   line.frustumCulled=false
   scene.add(line)
   const tip=new V(),origin=new V(),hook=new V(),finish=new V(),drop=new V()
   let state:State='idle',time=0,start=0,next=0,progress=0,spin=0,lastTick=0
   // Test panel: the next cast lands this entry, and no gull steals it.
-  let rigged:Entry|undefined,testCatch=false,testChase=false
+  let rigged:Entry|undefined,testCatch=false,testChase=false,testSit=false
   let viewing=false
-  let landed=draw(),dash=false,jump=false,pirate=false,seen=false,active=false
+  let landed=draw(caught),dash=false,jump=false,pirate=false,seen=false,active=false
   let carrier:T.Group|undefined,percher:T.Group|undefined
   journal.onclick=()=>{log();showHistory();document.querySelectorAll<HTMLElement>('dialog section').forEach(s=>s.hidden=s.id!=='log');document.querySelector('dialog')!.showModal()}
   const struggle=1.04
@@ -293,18 +331,18 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     right.set(1,0,0).applyQuaternion(camera.quaternion)
     const shoal=origin.distanceTo(movingSpot(t))<2.45
     deep=shoal&&spot.z< -15.4
-    landed=draw()
+    landed=draw(caught)
     if(deep&&landed.tier===0){
-      const rare=draw()
+      const rare=draw(caught)
       if(rare.tier>0)landed=rare
       else{
         const heavy=pools[0].filter(e=>e[3]>=90)
-        landed.entry=heavy[Math.floor(Math.random()*heavy.length)]
+        landed.entry=pick(heavy,caught)
         landed.length=Math.round(landed.entry[3]*(.73+Math.random()*.27))
       }
     }else if(shoal&&landed.tier===0){
       const entry=pools[0].filter(e=>e[3]<48)
-      landed.entry=entry[Math.floor(Math.random()*entry.length)]
+      landed.entry=pick(entry,caught)
       landed.length=Math.round(landed.entry[3]*(.48+.52*Math.random()))
     }
     // The chase is for small fish; a cued one picks a small catch.
@@ -314,10 +352,12 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       rigged=undefined
     }
     const u=Math.random()
-    trick=testChase?3:u<.12?1:u<.21?2:u<.35&&landed.tier===0?3:0
-    testChase=false
+    const fooled=chip.visible?.1:0
+    trick=testSit?1:testChase?3:u<.12+fooled?1:u<.21+fooled?2:u<.35+fooled&&landed.tier===0?3:0
+    pecked=0
+    testChase=testSit=false
     chaseStep=0
-    next=t+(trick===1||trick===2?4.82:shoal?2.4+Math.random()*.7:3.1+Math.random()*1.9)
+    next=t+(trick===1?leaveAt()+1.02:trick===2?4.82:shoal?2.4+Math.random()*.7:3.1+Math.random()*1.9)
     plan()
     windowTime=deep?.88:landed.tier>=2?1.46:1.03+.29*Math.random()
     dash=landed.length>=100&&landed.tier<2
@@ -360,7 +400,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     const [name,type]=landed.entry
     if(opened>=0)return
     if(type==='sock'&&place(landed.entry)===false)return
-    if(viewing&&['chest','bottle','sock','present'].includes(type)){
+    // Fish are eaten and these are opened or hung up; everything else can be played with again.
+    if(viewing&&(landed.tier===0||['chest','bottle','sock','present'].includes(type))){
       if(!book[name]?.kept)return
       book[name].kept--
       log()
@@ -368,7 +409,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     if(type==='chest'||type==='present'){
       opened=time
       const missing=everydayFinds.filter(i=>!known.finds[i])
-      const i=type==='present'?festiveLoot():missing.length?missing[Math.floor(Math.random()*missing.length)]:everydayLoot()
+      const i=type==='present'?festiveLoot(true):missing.length?missing[Math.floor(Math.random()*missing.length)]:everydayLoot()
       takeFind(i)
       const loot=prize(i)
       loot.visible=true
@@ -413,7 +454,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     let age=t-start
     const elapsed=t-next
     const pending=state==='cast'||state==='wait'
-    const sitting=trick===1&&pending&&age>1.8&&age<3.8
+    const sitting=trick===1&&pending&&age>1.8&&age<leaveAt()
     const snatch=trick===2&&pending&&age>1.6&&age<4.1
     const showSpot=on&&state==='idle'
     movingSpot(t)
@@ -477,7 +518,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       .12,.26-.68*swing-.46*lift+.018*Math.sin(t*2)+tremor)
     const grip=new V(0,-.41,0).applyQuaternion(rod.quaternion)
     rod.position.set(Math.min(.49,.47*camera.aspect),-.46+.115*pull+.09*swing,-.84+.06*pull).sub(grip)
-    tip.copy(flex(load,-tremor*3,scene.userData.darkness??0))
+    tip.copy(flex(load,-tremor*3,scene.userData.darkness??0,time))
     handle.rotation.z=-spin
     handle.scale.setScalar(.68)
     haul.hidden=state!=='show'
@@ -499,7 +540,12 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     else if(state==='wait'){
       hook.y-=twitch(elapsed)
       hook.y+=.51*Math.sin(Math.PI*clamp((t-early)*3,0,1))
-      if(sitting){hook.y=-.085;remember('찌 위에 갈매기가 앉았다',.15)}
+      if(sitting){
+        hook.y=-.085
+        if(!chip.visible)remember('찌 위에 갈매기가 앉았다',.15)
+        else if(age>1.8+pecks[2]+.45)remember('갈매기가 찌를 새우깡인 줄 알았다',.15)
+        if(chip.visible&&pecked<pecks.length&&age>1.8+pecks[pecked]){pecked++;fx.splash(hook,.3);audio('water')}
+      }
       if(snatch){
         hook.x+=1.7*Math.sin(age*3)
         hook.y+=1.48*Math.sin(Math.PI*(age-1.6)/2.5)
@@ -532,7 +578,8 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       const type=landed.entry[1]
       const twist=viewing?(t-start)*.82:.24*Math.sin(t*2)
       const flop=landed.tier<2?.15*Math.sin(t*6):.045*Math.sin(t*2)
-      catchFish.rotation.set(0,camera.rotation.y+twist,flop+(type==='sun'?Math.sin(age*1.8)*1.1:0))
+      // A sea slug shows its bright back first, not its belly.
+      catchFish.rotation.set(0,camera.rotation.y+twist-(type==='slug'?1.1:0),flop+(type==='sun'?Math.sin(age*1.8)*1.1:0))
       const model=catchFish.children[0]
       if(type==='chest'||type==='present'){
         catchFish.rotation.set(.24,camera.rotation.y+.16*Math.sin(t*1.8),0,'YXZ')
@@ -553,7 +600,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
         }
       }
       if(type==='puff')model.scale.setScalar(1+.31*Math.max(0,Math.sin(t*3)))
-      if(['jelly','squid','octo'].includes(type))for(let n=1;n<=7;n++)model.children[n].rotation.z=(n-4)*.09+.18*Math.sin(6*t+n)
+      sway(model,t)
       if(type==='portal')model.rotation.z=t*2
       const scale=Math.min(1,camera.aspect*1.88)
       catchFish.scale.setScalar(scale)
@@ -582,10 +629,33 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     }
     bob.position.copy(hook)
     if(snatch&&percher)hook.copy(percher.localToWorld(bob.position.set(0,-.115,.54)))
+    if(chip.visible){
+      // Leans on the water, lies flat under a gull with its tip in front of the bill, and stands up
+      // as a fish sucks it under.
+      const perched=sitting&&percher
+      const lean=ready?.1*Math.sin(t*22):perched||snatch?1.5:state==='wait'?1.02+.1*Math.sin(t*1.7)-Math.min(.9,twitch(elapsed)*5):.5
+      chipBody.rotation.z=T.MathUtils.damp(chipBody.rotation.z,lean,ready?16:9,dt)
+      if(perched){
+        percher!.parent!.getWorldDirection(facing)
+        // Flat, the cap points along -x: turn it behind the gull, bare end under the bill.
+        chip.rotation.y=Math.atan2(-facing.z,facing.x)
+        const jab=pecks.reduce((n,at)=>n+Math.max(0,1-Math.abs(age-1.8-at)/.12),0)
+        chip.position.set(facing.x*.28,.1-.04*jab,facing.z*.28)
+      }else{
+        chip.rotation.y=camera.rotation.y+.25+.12*Math.sin(t*.6)
+        chip.position.set(0,ready?.1:-.02,0)
+      }
+    }
+    // The line is tied to the ring on the chip's cap, or straight to the plain float.
+    const knot=target.copy(hook)
+    if(chip.visible&&bob.visible){
+      bob.updateMatrixWorld()
+      chipBody.localToWorld(knot.set(0,.94,0))
+    }
     const attr=line.geometry.attributes.position
     for(let i=0;i<=16;i++){
       const q=i/16
-      attr.setXYZ(i,tip.x+(hook.x-tip.x)*q,tip.y+(hook.y-tip.y)*q-Math.sin(Math.PI*q)*(ready||fight?.002:reeling?.024:.12),tip.z+(hook.z-tip.z)*q)
+      attr.setXYZ(i,tip.x+(knot.x-tip.x)*q,tip.y+(knot.y-tip.y)*q-Math.sin(Math.PI*q)*(ready||fight?.002:reeling?.024:.12),tip.z+(knot.z-tip.z)*q)
     }
     attr.needsUpdate=true
   }
@@ -601,7 +671,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     remember(ko('{n}번째로 물고기를 뺏겼다',{n:known.fishLost}),.52,'normal','fishLost')
     audio('call')
   }
-  const target=new V()
+  const target=new V(),facing=new V()
   function actors(i:number,head:T.Group){
     if(i===1)carrier=head
     if(i===4)percher=head
@@ -613,16 +683,25 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
       return target.copy(origin).add(new V(0,.3,-.32))
     }
     if(i===4&&state==='stolen'&&age<2.8)return target.set(.48,1.25,-8.4).applyMatrix4(camera.matrixWorld)
-    if(i===4&&state==='wait'&&age<(trick===1?3.8:4.1)&&(trick===1||trick===2)){
+    if(i===4&&state==='wait'&&age<(trick===1?leaveAt():4.1)&&(trick===1||trick===2)){
       return target.copy(origin).add(new V(trick===2?Math.sin(age*3)*1.7:0,trick===1?.43:1.8,0))
     }
     if(i===4&&state==='idle')return target.copy(spot).add(new V(-.56,1.15,.2))
     if(i===4&&state==='show'&&landed.tier>=2&&!viewing&&age<2)return target.set(-9,6,-18)
     return null
   }
-  return {cast,update,actors,
+  return {cast,update,actors,dress,
     rig:(e:Entry)=>{rigged=e;testCatch=true},
     hurry:()=>{if(state==='wait'||state==='cast')next=time},
     chase:()=>{testChase=true},
-perched:()=>state==='wait'&&trick===1&&time-start>1.8&&time-start<3.8,gear:[rod,line,bob],get fighting(){return contest>time},get active(){return active},inspect:()=>state}
+    sit:()=>{testSit=true},
+    perched:()=>state==='wait'&&trick===1&&time-start>1.8&&time-start<leaveAt(),
+    // How the gull on the chip holds its head: down on each peck, then tilted at the odd taste.
+    puzzled(){
+      const u=time-start-1.8
+      if(!chip.visible||state!=='wait'||trick!==1||u<0||time-start>leaveAt())return null
+      const nod=pecks.reduce((n,at)=>Math.max(n,1-Math.abs(u-at)/.17),0)
+      return {nod:Math.max(0,nod),tilt:u>1.7?(u<2.45?1:-1):0}
+    },
+    gear:[rod,line,bob],get fighting(){return contest>time},get active(){return active},inspect:()=>state}
 }

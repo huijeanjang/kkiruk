@@ -5,7 +5,9 @@ import {t} from './i18n'
 type Target=Element|DOMRect|null|undefined
 type Group=Target|Target[]
 // top: keep the card at the top of the screen.
-export type Step={title:string,text:string,target?:()=>Group|Group[],icon?:string,top?:boolean}
+// play: the player does the thing itself. Touches pass through the dimmed screen to the sea, and
+// the game moves on with advance().
+export type Step={title:string,text:string,target?:()=>Group|Group[],icon?:string,top?:boolean,play?:boolean}
 // Screen areas of 3D things, registered by the game.
 export const areas:Record<string,()=>DOMRect|null>={}
 
@@ -88,16 +90,29 @@ function spot(lit:DOMRect[],h:number){
   }
   return best
 }
+function mount(play:boolean){
+  if(box.open&&box.classList.contains('through')===play)return
+  if(box.open)box.close()
+  box.classList.toggle('through',play)
+  if(play){
+    box.show()
+    // Opening focuses the first button, which would draw a ring around "skip".
+    if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
+  }
+  else box.showModal()
+}
 function show(i:number){
   at=i
   const step=steps[i]
+  mount(!!step.play)
   count.textContent=steps.length>1?(i+1)+' / '+steps.length:''
   title.textContent=t(step.title)
   text.textContent=t(step.text)
   art.innerHTML=step.icon||''
   art.hidden=!step.icon
-  back.hidden=i===0
-  next.textContent=t(i===steps.length-1?(steps.length>1?'시작하기':'닫기'):'다음')
+  back.hidden=i===0||!!steps[i-1].play
+  next.hidden=!!step.play
+  next.textContent=t(i===steps.length-1?(steps.length>1&&!steps[0].play?'시작하기':'닫기'):'다음')
   skip.hidden=i===steps.length-1
   const first=groups().flat().find((t):t is Element=>t instanceof Element&&!!rect(t))
   if(first)first.scrollIntoView({block:'nearest'})
@@ -112,17 +127,19 @@ back.onclick=()=>show(Math.max(0,at-1))
 skip.onclick=close
 box.addEventListener('cancel',e=>{e.preventDefault();close()})
 box.addEventListener('keydown',e=>{
-  if(e.key==='ArrowRight')next.click()
-  if(e.key==='ArrowLeft'&&at>0)back.click()
+  if(e.key==='ArrowRight'&&!next.hidden)next.click()
+  if(e.key==='ArrowLeft'&&!back.hidden)back.click()
 })
 // Game input must not reach the sea while a tour is open.
 for(const type of ['pointerdown','pointerup','pointermove','click','wheel','touchstart'])box.addEventListener(type,e=>e.stopPropagation())
 
+export function advance(){
+  if(box.open&&steps[at].play&&at<steps.length-1)show(at+1)
+}
 export function tour(list:Step[],done=()=>{}){
   if(box.open)return
   steps=list
   finish=done
-  box.showModal()
   show(0)
   requestAnimationFrame(place)
   next.focus()

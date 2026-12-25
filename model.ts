@@ -56,6 +56,9 @@ export function gull(i:number,young=false,streak=false){
   const head=new T.Group()
   root.add(head)
   head.position.set(0,.063,.345)
+  // Where a scarf goes: under the head, moving a little with it.
+  const collar=new T.Group()
+  root.add(collar)
   hull(head,[[-.08,0,.167,.105],[.176,.035,.151,.128],[.34,.012,.081,.061]])
   if(young){}
   else if(i===7){
@@ -104,8 +107,10 @@ export function gull(i:number,young=false,streak=false){
   })
   // effort: 0 glides between lazy beats, 1 flaps hard. reach: one wing (and the leg on its
   // side) stretched out while perched, signed by side. gear: legs lowered for a landing.
-  return {root,head,habit,flap(t:number,busy:boolean|number,fold=0,standing=false,sleep=0,ruffle=0,hop=0,reach=0,gear=0,stride=0){
+  return {root,head,collar,habit,leg:wings[0].leg,flap(t:number,busy:boolean|number,fold=0,standing=false,sleep=0,ruffle=0,hop=0,reach=0,gear=0,stride=0){
     const effort=Math.min(1,Number(busy))
+    collar.position.set(0,head.position.y-.085,head.position.z+.065)
+    collar.rotation.set(head.rotation.x*.35,head.rotation.y*.4,0,'YXZ')
     const lazy=.26*Math.max(0,Math.sin(t*1.32)-.17)
     const a=lazy+(.46-lazy)*effort
     // While gliding the tips give a little to the air.

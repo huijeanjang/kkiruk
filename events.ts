@@ -169,7 +169,7 @@ export function encounters(scene:T.Scene){
     let queue:number[]=[],index=-1,end=0,span=0,sign=1
     // The test panel can ask a lane for one scene right away: it starts at once, already
     // close to the frame, so the model and motion can be checked without waiting.
-    let wanted=-1,last=0
+    let wanted=-1,last=0,ahead=.18
     const stop=()=>{
       if(index>=0)models[index].root.visible=false
       if(index>=0)active=false
@@ -193,7 +193,7 @@ export function encounters(scene:T.Scene){
         sign=Math.random()<.5?-1:1
         // Scenes that cross the view begin off screen; a cued one skips the empty stretch.
         const still=type==='air'&&index===1||type==='sea'&&index===2
-        if(cued&&!still){start=t-span*.18;end=start+span}
+        if(cued&&!still){start=t-span*ahead;end=start+span}
       }
       const {root:g,parts}=models[index]
       if(t>end){
@@ -283,7 +283,7 @@ export function encounters(scene:T.Scene){
         }else g.position.y=.08*Math.sin(t*3)-(index===3?2*v*v:0)
       }
     }
-    return Object.assign(play,{cue:(k:number)=>{stop();wanted=k},stop,waiting:()=>wanted>=0})
+    return Object.assign(play,{cue:(k:number,from=.18)=>{stop();wanted=k;ahead=from},stop,waiting:()=>wanted>=0})
   }
   const lanes=[lane('boat',14+Math.random()*12),lane('air',106+Math.random()*27),lane('sea',64+Math.random()*18)]
   const streak=group(scene)
@@ -338,7 +338,7 @@ export function encounters(scene:T.Scene){
   const order={boat:0,air:1,sea:2}
   return Object.assign(visit,{
     // Test panel: one scene at a time, so the others step aside.
-    cue:(type:'boat'|'air'|'sea',k:number)=>{lanes.forEach(l=>l.stop());streak.visible=false;lanes[order[type]].cue(k)},
+    cue:(type:'boat'|'air'|'sea',k:number,from?:number)=>{lanes.forEach(l=>l.stop());streak.visible=false;lanes[order[type]].cue(k,from)},
     meteor:()=>{lanes.forEach(l=>l.stop());forced=true}
   })
 }

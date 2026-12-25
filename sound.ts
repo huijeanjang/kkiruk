@@ -22,7 +22,7 @@ function start(){
     noise.start()
   }
 }
-export function audio(kind:'bells'|'treasure'|'squeak'|'key'|'surf'|'strike'|'melody'|'reel'|'rustle'|'throw'|'eat'|'call'|'water'|'start'|'boom',key=0){
+export function audio(kind:'horn'|'bells'|'treasure'|'squeak'|'key'|'surf'|'strike'|'melody'|'reel'|'rustle'|'throw'|'eat'|'call'|'water'|'start'|'boom',key=0){
   if(muted||!window.AudioContext||(!ctx&&kind==='call'))return
   start()
   const c=ctx!
@@ -41,6 +41,8 @@ export function audio(kind:'bells'|'treasure'|'squeak'|'key'|'surf'|'strike'|'me
     o.stop(t+len)
   }
   const r=Math.random()
+  // A ship's horn, far off.
+  if(kind==='horn')for(const [at,len] of [[0,.7],[.95,1.5]]){note(at,104,101,len,.05);note(at,156,152,len,.03)}
   if(kind==='boom'){
     // A far-off firework: a soft low thump, then a crackle.
     const src=c.createBufferSource(),filter=c.createBiquadFilter()

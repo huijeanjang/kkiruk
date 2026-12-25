@@ -155,7 +155,9 @@ export function sea(scene:T.Scene){
     const overcast=.94*(1-weight('clear'))-.27*weight('cloud')
     // The gulls read these to hunch in the rain and puff up in the snow.
     scene.userData.rain=weight('rain')
-    scene.userData.snow=weight('snow')
+    // A shaken snow globe adds a flurry of its own to any weather.
+    const flurry:number=scene.userData.flurry??0
+    scene.userData.snow=Math.max(weight('snow'),flurry*.7)
     scene.userData.cloud=weight('cloud')
     scene.userData.daylight=(1-evening)*(1-night)
     scene.userData.darkness=Math.max(night,.55*evening,.37*overcast)
@@ -230,11 +232,12 @@ export function sea(scene:T.Scene){
     }
     for(const layer of [drops,flakes]){
       const rain=layer===drops
-      layer.material.opacity=weight(rain?'rain':'snow')*(rain?.35:.7)*(1-night*.36)
+      layer.material.opacity=(rain?weight('rain')*.35:Math.max(weight('snow')*.7,flurry*.95))*(1-night*.36)
       layer.visible=layer.material.opacity>.001
       if(!layer.visible)continue
       particle.rotation.set(0,0,0)
       particle.scale.set(rain?.013:.049,rain?.28:.05,.025)
+      if(!rain)particle.scale.multiplyScalar(1+.35*flurry)
       particle.rotation.z=rain?.18:0
       seeds.forEach((p,i)=>{
         particle.position.set(p.x+Math.sin(t+p.y),17-(p.y+t*(rain?14:1.5))%17,p.z)

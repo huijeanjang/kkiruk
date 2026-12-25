@@ -59,7 +59,14 @@ for(const el of [hour,weather,theme]){
 }
 void refresh()
 setInterval(()=>{if(weather.value==='live')void refresh()},900000)
+// A staged clear night for a big moment: 0 leaves the sky alone, 1 is fully night.
+let curtain=0
+export function nightfall(k:number){curtain=k}
 export function conditions(t:number){
+  const now=sky(t)
+  return curtain>0?{h:20.5,w:'clear',oldH:now.h,oldW:now.w,mix:curtain}:now
+}
+function sky(t:number){
   if(t-lastRoll>=60){
     lastRoll=t
     previousHour=randomHour

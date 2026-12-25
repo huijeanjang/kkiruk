@@ -2,6 +2,8 @@ const valid=strokes=>Array.isArray(strokes)&&strokes.length>0&&strokes.length<=1
   Array.isArray(s)&&s.length>=3&&s.length%2===1&&s[0]===0&&s.every(n=>Number.isInteger(n)&&n>=0&&n<=512))
 
 const day=86400000
+// Days a drawn letter lives after it is sent; 0 keeps letters indefinitely.
+const letterDays=0
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
 // Play statistics: one row per visit, created on first use so deploys need no migration step.
 let ready
@@ -47,12 +49,12 @@ export default {
     await env.DB.batch([
       // By day, which is indexed: a filter on created would read the whole table every hour.
       env.DB.prepare('DELETE FROM sessions WHERE day<?').bind(korea(now-180*day).date),
-      env.DB.prepare('DELETE FROM letters WHERE created<?').bind(now-7*day),
+      ...letterDays?[env.DB.prepare('DELETE FROM letters WHERE created<?').bind(now-letterDays*day)]:[],
       env.DB.prepare('DELETE FROM feedback WHERE created<?').bind(now-30*day)
     ])
   },
   async fetch(request,env){
-    const url=new URL(request.url),db=env.DB,now=Date.now(),limit=now-7*day
+    const url=new URL(request.url),db=env.DB,now=Date.now(),limit=letterDays?now-letterDays*day:0
     if(request.method!=='POST')return env.ASSETS.fetch(request)
     if(request.headers.get('origin')!==url.origin)return json({},403)
     if(env.LIMIT&&!(await env.LIMIT.limit({key:request.headers.get('CF-Connecting-IP')||'dev'})).success)return json({},429)
@@ -114,7 +116,8 @@ export default {
     }
     const cookie=request.headers.get('cookie')?.match(/(?:^|; *)gull=([a-f0-9-]{36})(?:;|$)/)?.[1]
     const visitor=cookie||crypto.randomUUID()
-    const headers=cookie?{}:{'Set-Cookie':'gull='+visitor+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800; Secure'}
+    // Renewed on every use, so a returning reader is not handed letters they have already read.
+    const headers={'Set-Cookie':'gull='+visitor+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=34560000; Secure'}
     if(action==='receive'){
       // Random pick without reading every letter: ids are random UUIDs, so start at a fresh random id and
       // walk the id index to the first letter this visitor may read, wrapping around once. The unary +

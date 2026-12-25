@@ -32,10 +32,13 @@ export const finds=[
   {name:'복주머니',color:0xd8283a},
   {name:'벚꽃 가지',color:0xffc0d6},
   {name:'밀짚모자',color:0xe8c46a},
-  {name:'단풍잎',color:0xe8542a}
+  {name:'단풍잎',color:0xe8542a},
+  {name:'스노우볼',color:0xa9dcf2}
 ]
 // Christmas keepsakes: what a present or a full sock holds.
 export const festiveFinds=[11,12,13,14,15,16,17]
+// Only the present fished from the sea can hold it. There is one, and it is never used up.
+export const globe=26
 // Everyday keepsakes, and the one each season adds now and then while it lasts.
 export const everydayFinds=[0,1,2,3,4,5,6,7,8,9,10,18,19,20,21]
 function seasonFind(){
@@ -52,7 +55,7 @@ export function everydayLoot(){
   return everydayFinds[Math.floor(Math.random()*everydayFinds.length)]
 }
 const gems=[{name:"달빛 진주",color:0xffe3a1},{name:"산호 진주",color:0xff8473},{name:"파도 진주",color:0x6adeff}]
-const data={sorted:Array<number>(finds.length).fill(0),finds:Array<number>(finds.length).fill(0),pearls:[0,0,0],visits:0,fed:Array<number>(36).fill(0),favorites:Array<number>(36).fill(-1),friend:-1,history:[] as Moment[],thefts:0,fishLost:0,last:'',best:0,crown:-1,seen:{} as Record<string,number>,lastPhoto:0}
+const data={sorted:Array<number>(finds.length).fill(0),finds:Array<number>(finds.length).fill(0),pearls:[0,0,0],visits:0,fed:Array<number>(36).fill(0),favorites:Array<number>(36).fill(-1),friend:-1,history:[] as Moment[],thefts:0,fishLost:0,last:'',best:0,crown:-1,seen:{} as Record<string,number>,lastPhoto:0,pets:Array<number>(36).fill(0),names:{} as Record<number,string>}
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
 data.finds=finds.map((_,i)=>data.finds[i]||0)
 // Forget repeat-guards older than two days so the map stays small.
@@ -98,8 +101,13 @@ export const returning=data.friend
 export const favorite=data.favorites[returning]
 export const visits=data.visits
 export const known=data
-const names=['소금','파도','두리','끼룩','통통','첨벙','조개','선장','홍시','모래','민트','구름']
-export const nickname=(i:number)=>names[i%names.length]+(i>=12?['',' 주니어',' 꼬마'][Math.floor(i/12)]:'')
+// One snack each: Koreans name pets after food so that they live long. The captain (7) is hardtack;
+// the ones in winter hats and scarves (8, 10, 19, 23, 30) are winter street food.
+const names=['인절미','감자','누룽지','호두','땅콩','만두','젤리','건빵','호빵','두부','붕어빵','꿀떡',
+  '고구마','단무지','약과','식혜','깍두기','떡볶이','순대','어묵','홍시','대추','옥수수','호떡',
+  '백설기','뻥튀기','달고나','계란빵','꽈배기','수제비','군밤','버터','참깨','치즈','푸딩','강정']
+// The name the player gave, or the one it came with.
+export const nickname=(i:number)=>data.names[i]||names[i]
 // Travel log tiers:
 //  rare    – special scenes (aurora, sleigh, gifts, records, the buoy shot the player asks for).
 //            Always photographed, never evicted while anything less precious is in the log.
@@ -186,6 +194,18 @@ export function autoPhoto(canvas:HTMLCanvasElement,lost=false){
   const button=document.getElementById('journal')!
   button.classList.add('fresh')
 }
+// How well a gull knows the player, 0 to 1: twenty points, one for a snack and two for a
+// visit's worth of petting (counted at most every 25 seconds).
+export const closeness=(i:number)=>Math.min(1,(data.fed[i]+data.pets[i]*2)/20)
+export function petted(i:number){
+  data.pets[i]++
+  save()
+}
+export function rename(i:number,name:string){
+  if(name)data.names[i]=name
+  else delete data.names[i]
+  save()
+}
 export function feed(i:number,k:number){
   data.fed[i]++
   data.favorites[i]=k
@@ -198,7 +218,8 @@ export function feed(i:number,k:number){
 }
 // A present mostly brings a Christmas keepsake not yet found; otherwise any Christmas one,
 // and now and then an everyday keepsake, so the box keeps surprising.
-export function festiveLoot(){
+export function festiveLoot(fished=false){
+  if(fished&&!data.finds[globe]&&Math.random()<1/3)return globe
   const missing=festiveFinds.filter(i=>!data.finds[i])
   const pick=(list:number[])=>list[Math.floor(Math.random()*list.length)]
   const u=Math.random()
@@ -245,7 +266,9 @@ function previewMoment(event:Moment){
 export function journal(){
   const tray=document.getElementById('pearls')!
   tray.replaceChildren()
-  document.getElementById('findTitle')!.hidden=!data.finds.some(Boolean)&&!data.pearls.some(Boolean)
+  const empty=!data.finds.some(Boolean)&&!data.pearls.some(Boolean)
+  document.getElementById('discard')!.hidden=empty
+  if(empty)tray.append(Object.assign(document.createElement('p'),{textContent:t('아직 비어 있어요.')}))
   finds.forEach(({name,color},i)=>{
     if(!data.finds[i])return
     const item=document.createElement('button')
