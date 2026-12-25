@@ -5,7 +5,7 @@ import * as T from 'three'
 import {box} from '../models/model'
 import {pole,spray} from './fishingFX'
 import {audio} from '../base/sound'
-import {type Entry,draw,pick,seasonal,pools,specimen,tiers,portrait} from './catch'
+import {type Entry,draw,pick,seasonal,spent,pools,specimen,tiers,portrait} from './catch'
 import {snackFloat} from './rewards'
 import {sway} from '../models/creatures'
 import {shelf} from './prizes'
@@ -63,7 +63,8 @@ export function log(){
       icon.alt=''
       icon.src=portrait(entry)
       slot.append(icon)
-      if(row.kept)slot.append(Object.assign(document.createElement('b'),{textContent:String(row.kept)}))
+      // A number is how many uses are left; a dot marks what can be taken out again and again.
+      if(row.kept)slot.append(Object.assign(document.createElement('b'),spent(entry)?{textContent:String(row.kept)}:{className:'dot'}))
       grid.append(slot)
     })
     const size=pool.filter(e=>!seasonal(e)).length
@@ -235,7 +236,7 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     ui('use').hidden=!kept
     ui('release').textContent=t(kept?'다시 넣기':'닫기')
     label(entry[1])
-    ui('name').textContent=t(tier<2?'{name} · 최대 {best}cm · 보관 {kept}':'{name} · 보관 {kept}',{name,best,kept})
+    ui('name').textContent=spent(entry)?t(tier<2?'{name} · 최대 {best}cm · 보관 {kept}':'{name} · 보관 {kept}',{name,best,kept}):tier<2?t('{name} · 최대 {best}cm',{name,best}):word(name)
   }
   let trick=0,early=-10,hooked=false,recorded=false,contest=0
   // A big fish that sometimes chases a small catch: it trails the line with its fin up,
@@ -400,8 +401,13 @@ export function fishing(scene:T.Scene,camera:T.PerspectiveCamera,notify:(s:strin
     const [name,type]=landed.entry
     if(opened>=0)return
     if(type==='sock'&&place(landed.entry)===false)return
-    // Fish are eaten and these are opened or hung up; everything else can be played with again.
-    if(viewing&&(landed.tier===0||['chest','bottle','sock','present'].includes(type))){
+    if(!spent(landed.entry)){
+      // Playing with it straight off the hook puts it in the bag too.
+      if(!book[name].kept){
+        book[name].kept=1
+        log()
+      }
+    }else if(viewing){
       if(!book[name]?.kept)return
       book[name].kept--
       log()

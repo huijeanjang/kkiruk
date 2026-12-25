@@ -85,26 +85,46 @@ const language=code=>['첫 방문 화면 ('+code+')','',{'sea-lang':code},async 
   })
   assert(!left.length,'번역되지 않은 글: '+left.join(' / '))
 }]
+// Only fish and what is opened or hung up are used up.
+const spends=n=>names.indexOf(n)<19||['메시지가 든 병','보물상자','크리스마스 선물','한쪽짜리 크리스마스 양말'].includes(n)
 const items=(part,parts)=>['소품 '+names.length+'종 모두 써 보기 ('+(part+1)+'/'+parts+')','',{...calm,'gull-log':full},async p=>{
   for(const n of names.filter((_,i)=>i%parts===part)){
     await shut(p)
-    const [had,left]=await p.evaluate(async n=>{
+    const [had,left,badge]=await p.evaluate(async n=>{
       const kept=()=>JSON.parse(localStorage['gull-log'])[n].kept,had=kept()
       const entry=document.querySelector('#entries [data-name="'+n+'"]')
       if(!entry)throw new Error('도감에 없음: '+n)
+      const mark=entry.querySelector('b'),badge=mark.className==='dot'?'점':mark.textContent
       entry.click()
       for(let k=0;k<40&&document.querySelector('#haul').hidden;k++)await new Promise(r=>setTimeout(r,25));
       if(document.querySelector('#haul').hidden)throw new Error('꺼내지지 않음: '+n)
       document.querySelector('#use').click()
       // Back to the snacks: with the rod in hand the tap below would cast it.
       document.querySelector('#items button').click()
-      return [had,kept()]
+      return [had,kept(),badge]
     },n)
-    assert(left===had||left===had-1,n+': 개수가 '+had+' → '+left)
+    assert(left===had-(spends(n)?1:0),n+': 개수가 '+had+' → '+left)
+    assert(badge===(spends(n)?String(had):'점'),n+': 도감 표시가 '+badge)
     await later(p,.7)
     await p.mouse.click(195,430)
   }
 }]
+const hook=async(p,act)=>{
+  await panel(p,'낚시','다음에 낚기','고무 오리').catch(async()=>{await p.evaluate(()=>{const s=[...document.querySelectorAll('#test select')].find(s=>/표류물|별난/.test(s.textContent));s.value='2';s.onchange()});await panel(p,'낚시','다음에 낚기','고무 오리')})
+  await later(p,1)
+  await p.mouse.click(195,300)
+  await p.waitForFunction(()=>__game.rod.inspect()==='wait',null,{timeout:30000})
+  await panel(p,'낚시','입질 바로')
+  const until=Date.now()+40000
+  while(Date.now()<until&&await p.evaluate(()=>document.querySelector('#haul').hidden)){
+    if(await p.evaluate(()=>['bite','fight'].includes(__game.rod.inspect())))await p.mouse.click(195,400)
+    await wait(60)
+  }
+  assert(!await p.evaluate(()=>document.querySelector('#haul').hidden),'낚은 것이 나오지 않았다 ('+await p.evaluate(()=>__game.rod.inspect())+')')
+  await wait(400)
+  await p.evaluate(s=>document.querySelector(s).click(),act)
+  assert(await p.evaluate(()=>JSON.parse(localStorage['gull-log']||'{}')['고무 오리']?.kept)===1,'보관되지 않았다')
+}
 const scenes={
   ko:language('ko'),en:language('en'),ja:language('ja'),zh:language('zh'),'zh-Hant':language('zh-Hant'),
   feed:['간식 세 가지를 던지고 갈매기가 먹기','?test',calm,async p=>{
@@ -116,22 +136,8 @@ const scenes={
       await p.waitForFunction(t=>__game.birds.some(b=>b.fed>t),before,{timeout:30000})
     }
   }],
-  fish:['낚시: 던지고 낚아 보관하기','?test',calm,async p=>{
-    await panel(p,'낚시','다음에 낚기','고무 오리').catch(async()=>{await p.evaluate(()=>{const s=[...document.querySelectorAll('#test select')].find(s=>/표류물|별난/.test(s.textContent));s.value='2';s.onchange()});await panel(p,'낚시','다음에 낚기','고무 오리')})
-    await later(p,1)
-    await p.mouse.click(195,300)
-    await p.waitForFunction(()=>__game.rod.inspect()==='wait',null,{timeout:30000})
-    await panel(p,'낚시','입질 바로')
-    const until=Date.now()+40000
-    while(Date.now()<until&&await p.evaluate(()=>document.querySelector('#haul').hidden)){
-      if(await p.evaluate(()=>['bite','fight'].includes(__game.rod.inspect())))await p.mouse.click(195,400)
-      await wait(60)
-    }
-    assert(!await p.evaluate(()=>document.querySelector('#haul').hidden),'낚은 것이 나오지 않았다 ('+await p.evaluate(()=>__game.rod.inspect())+')')
-    await wait(400)
-    await p.evaluate(()=>document.querySelector('#keep').click())
-    assert(await p.evaluate(()=>JSON.parse(localStorage['gull-log']||'{}')['고무 오리']?.kept)===1,'보관되지 않았다')
-  }],
+  fish:['낚시: 던지고 낚아 보관하기','?test',calm,p=>hook(p,'#keep')],
+  play:['낚시: 낚자마자 써도 보관된다','?test',calm,p=>hook(p,'#use')],
   items0:items(0,4),items1:items(1,4),items2:items(2,4),items3:items(3,4),
   gifts:['갈매기 선물품 모두 꺼내 보기','?test',calm,async p=>{
     const finds=await p.evaluate(()=>[...document.querySelectorAll('#test .item')].filter(i=>[...i.querySelectorAll('button')].some(b=>b.textContent==='놀기')).map(i=>i.querySelector('b').textContent))

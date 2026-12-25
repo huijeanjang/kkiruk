@@ -30,6 +30,9 @@ export const pools:Entry[][]=[
 export const tiers=['물고기','바다 생물','표류물','바다의 별난 물건']
 // Only caught with the Christmas theme on, so a full section does not depend on them.
 export const seasonal=(e:Entry)=>e[1]==='present'||e[1]==='sock'
+// Used up one at a time: fish are eaten, and these are opened or hung up. Everything else is played
+// with and goes back in the bag.
+export const spent=(e:Entry)=>pools[0].includes(e)||['chest','bottle','sock','present'].includes(e[1])
 // Half the time a repeat gives way to something not caught yet. With the odds in draw()
 // a full bag takes about 345 casts: an hour of fishing for a typical player.
 export function pick(pool:Entry[],caught:(name:string)=>boolean){

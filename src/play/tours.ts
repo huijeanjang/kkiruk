@@ -14,7 +14,7 @@ const intro:Step[]=[
 
 const keepsakes:Step[]=[
   {title:'소품함 · 그림 편지',target:()=>[[$('#findTitle'),$('#pearls')],$('#mailbox')],text:'소품함: 갈매기가 준 선물을 볼 수 있다. 누르면 꺼내서 놀 수 있다.\n그림 편지: 그림을 그려 다른 여행자에게 보낼 수 있다.'},
-  {title:'낚시 가방 · 여행 기록',target:()=>[$('#log summary'),$('#memories article')],text:'낚시 가방: 잡은 물고기를 볼 수 있다. 종류를 다 모으면 선물이 있다.\n여행 기록: 특별한 순간이 사진과 함께 남는다.'}
+  {title:'낚시 가방 · 여행 기록',target:()=>[[$('#prizeBox summary'),$('#log summary:has(#bagCount)')],$('#memories article')],text:'도감 보상: 종류를 다 모으면 선물이 있다.\n낚시 가방: 잡은 물고기를 볼 수 있다. 숫자가 붙은 것은 쓸 때마다 하나씩 줄어든다. 점이 붙은 것은 계속 쓸 수 있다.\n여행 기록: 특별한 순간이 사진과 함께 남는다.'}
 ]
 
 const petting:Step[]=[
@@ -42,5 +42,9 @@ document.getElementById('journal')!.addEventListener('click',()=>{
 })
 // The question mark replays the first tour.
 document.getElementById('help')!.onclick=showIntro
-document.getElementById('boxHelp')!.onclick=showKeepsakes
+document.getElementById('boxHelp')!.onclick=()=>{
+  // An open bag would push the travel log out of sight.
+  document.querySelector<HTMLDetailsElement>('#log details:has(#bagCount)')!.open=false
+  showKeepsakes()
+}
 document.getElementById('paperHelp')!.onclick=showLetters

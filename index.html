@@ -669,6 +669,15 @@
       color: white;
       font: bold 10px/17px monospace;
     }
+    #entries .slots b.dot {
+      right: 3px;
+      top: 3px;
+      min-width: 0;
+      width: 8px;
+      height: 8px;
+      padding: 0;
+      background: #2b9a8f;
+    }
     #log {
       max-height: 62dvh;
     }
@@ -1145,10 +1154,25 @@
     #log summary {
       background: none;
       border-radius: 0;
-      border-block: 1px solid #dedacc;
       padding: 14px 0;
       font-size: 14px;
-      margin: 12px 0;
+      margin: 0;
+    }
+    /* Folding sections sit together as one list, a single line between them. */
+    #log details {
+      border-top: 1px solid #dedacc;
+    }
+    #log details:last-of-type {
+      border-bottom: 1px solid #dedacc;
+    }
+    #log details[open] {
+      padding-bottom: 12px;
+    }
+    #prizeList > div:last-child {
+      border-bottom: 0;
+    }
+    #entries h4:first-child {
+      margin-top: 4px;
     }
     #pearls button {
       background: #f3eedf;
@@ -1166,6 +1190,7 @@
     }
     #memories {
       display: block;
+      margin-top: 16px;
       font-size: 14px;
     }
     #memories article {
@@ -1268,7 +1293,7 @@
     }
     #mailbox {
       width: 100%;
-      margin: 9px 0;
+      margin: 12px 0 14px;
     }
     @font-face {
       font-family: Pretendard;

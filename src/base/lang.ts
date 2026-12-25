@@ -116,10 +116,10 @@ export const table:Record<string,[string,string,string,string]>={
     '小物入れ：カモメがくれたプレゼントを見られる。押すと取り出して遊べる。\n絵手紙：絵を描いて他の旅人に送れる。',
     '小物箱：可以查看海鸥送的礼物。点按即可拿出来玩。\n手绘信：可以画一幅画寄给其他旅行者。','小物箱：可以查看海鷗送的禮物。點按即可拿出來玩。\n手繪信：可以畫一幅畫寄給其他旅行者。'],
   '낚시 가방 · 여행 기록':['Fishing bag · Travel log','釣りバッグ・旅の記録','渔获包 · 旅行记录','漁獲包 · 旅行記錄'],
-  '낚시 가방: 잡은 물고기를 볼 수 있다. 종류를 다 모으면 선물이 있다.\n여행 기록: 특별한 순간이 사진과 함께 남는다.':[
-    'Fishing bag: see the fish you caught. Complete a group for a gift.\nTravel log: special moments are saved with photos.',
-    '釣りバッグ：釣った魚を見られる。種類をそろえると贈り物がある。\n旅の記録：特別な瞬間が写真と一緒に残る。',
-    '渔获包：可以查看钓到的鱼。集齐一类会有礼物。\n旅行记录：特别的瞬间会与照片一起保存。','漁獲包：可以查看釣到的魚。集齊一類會有禮物。\n旅行記錄：特別的瞬間會與照片一起儲存。'],
+  '도감 보상: 종류를 다 모으면 선물이 있다.\n낚시 가방: 잡은 물고기를 볼 수 있다. 숫자가 붙은 것은 쓸 때마다 하나씩 줄어든다. 점이 붙은 것은 계속 쓸 수 있다.\n여행 기록: 특별한 순간이 사진과 함께 남는다.':[
+    'Collection rewards: complete a group for a gift.\nFishing bag: see the fish you caught. A number goes down by one with each use. A dot means you can use it again and again.\nTravel log: special moments are saved with photos.',
+    '図鑑のごほうび：種類をそろえると贈り物がある。\n釣りバッグ：釣った魚を見られる。数字付きは使うたびに一つ減る。点付きは何度でも使える。\n旅の記録：特別な瞬間が写真と一緒に残る。',
+    '图鉴奖励：集齐一类会有礼物。\n渔获包：可以查看钓到的鱼。带数字的每用一次减少一个。带圆点的可以反复使用。\n旅行记录：特别的瞬间会与照片一起保存。','圖鑑獎勵：集齊一類會有禮物。\n漁獲包：可以查看釣到的魚。帶數字的每用一次減少一個。帶圓點的可以反覆使用。\n旅行記錄：特別的瞬間會與照片一起儲存。'],
   '그린 그림은 개발진이 검토해 승인하면 다른 여행자에게 전해져요.\n개인정보나 불쾌한 그림은 승인되지 않아요.':[
     "Once the developers review and approve your drawing, it goes to another traveler.\nDrawings with personal information or offensive content won't be approved.",
     '描いた絵は開発者が確認して承認すると、他の旅人に届きます。\n個人情報や不快な絵は承認されません。',
@@ -182,6 +182,7 @@ export const table:Record<string,[string,string,string,string]>={
   '줄이 풀렸다…':['The line went slack…','糸がゆるんだ…','鱼线松了…','魚線鬆了…'],
   '철컥…':['Clunk…','ガチャッ…','咔嚓…','咔嚓…'],
   '{name} · 최대 {best}cm · 보관 {kept}':['{name} · best {best}cm · kept {kept}','{name}・最大{best}cm・保管{kept}','{name} · 最大{best}cm · 保留{kept}','{name} · 最大{best}cm · 保留{kept}'],
+  '{name} · 최대 {best}cm':['{name} · best {best}cm','{name}・最大{best}cm','{name} · 最大{best}cm','{name} · 最大{best}cm'],
   '{name} · 보관 {kept}':['{name} · kept {kept}','{name}・保管{kept}','{name} · 保留{kept}','{name} · 保留{kept}'],
   '{name} · {length}cm':['{name} · {length}cm','{name}・{length}cm','{name} · {length}cm','{name} · {length}cm'],
 

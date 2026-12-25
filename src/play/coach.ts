@@ -42,7 +42,12 @@ function rect(t:Target):DOMRect|null{
   if(t instanceof DOMRect)return t
   if((t as HTMLElement).hidden||t.closest('[hidden]'))return null
   const r=t.getBoundingClientRect()
-  return r.width>0&&r.height>0?r:null
+  if(!r.width||!r.height)return null
+  // Only the part showing inside a scrolled window.
+  const w=t.closest('dialog')?.getBoundingClientRect()
+  if(!w)return r
+  const top=Math.max(r.top,w.top+8),bottom=Math.min(r.bottom,w.bottom-8)
+  return bottom-top>12?new DOMRect(r.left,top,r.width,bottom-top):null
 }
 function area(g:Group):DOMRect|null{
   const rs=(Array.isArray(g)?g:[g]).map(rect).filter((r):r is DOMRect=>!!r)
@@ -114,8 +119,9 @@ function show(i:number){
   next.hidden=!!step.play
   next.textContent=t(i===steps.length-1?(steps.length>1&&!steps[0].play?'시작하기':'닫기'):'다음')
   skip.hidden=i===steps.length-1
-  const first=groups().flat().find((t):t is Element=>t instanceof Element&&!!rect(t))
-  if(first)first.scrollIntoView({block:'nearest'})
+  // From the last to the first, so all of them show when they fit and the first one always does.
+  const parts=groups().flat().filter((t):t is Element=>t instanceof Element&&!t.closest('[hidden]'))
+  for(const part of parts.reverse())part.scrollIntoView({block:'nearest'})
 }
 function close(){
   if(!box.open)return
